@@ -1,0 +1,16 @@
+// npx tsx tools/records.ts [ids]   can every hidden record be reached? Starts from the solved route (run playthrough first).
+import { spawn } from 'node:child_process'; import { readFileSync } from 'node:fs'; import { cpus } from 'node:os'; import { fileURLToPath } from 'node:url'; import { CAMPAIGN } from '../src/sim/levels'; import type { Leg } from '../src/sim/level'; import { Sim } from '../src/sim/sim'; import { solve } from './solve';
+const a = process.argv.slice(2);
+if (a[0] === '--one') {
+  const lv = CAMPAIGN.find((l) => l.id === a[1])!, rec = lv.ents.filter((e) => e.t === 'record')[+a[2]] as { x: number; y: number }, cache = JSON.parse(readFileSync(`tools/out/${lv.id}.cache.json`, 'utf8')) as { leg: string; frames: never[] }[];
+  const s = new Sim(lv), starts: { k: number; d: number }[] = [{ k: 0, d: Math.hypot(lv.spawn[0][0] - rec.x, lv.spawn[0][1] - rec.y) }]; let got = false; const e = s.ents.find((q) => q.d === (rec as unknown)); cache.forEach((c, i) => { for (const f of c.frames) { s.step(f); got ||= !!e?.dead; } if (s.pl.some((p) => p.alive)) starts.push({ k: i + 1, d: Math.min(...s.pl.map((p) => Math.hypot(p.cx - rec.x, p.cy - rec.y))) }); });
+  let how = got ? 'on the main route' : ''; const late = starts.slice(-2); starts.sort((x, y) => x.d - y.d); starts.splice(1, 0, ...late);
+  const solid = (x: number, y: number) => lv.tiles[Math.floor(y) * lv.w + Math.floor(x)] !== 0; let gy = rec.y - 3; while (gy > 1 && !(solid(rec.x, gy - 1) && !solid(rec.x, gy))) gy--; gy = Math.floor(gy) + 0.9;
+  const go = (k: number, extra: Leg[], ms: number) => solve({ ...lv, legs: [...lv.legs.slice(0, k), ...extra] }, ms, 12, k + extra.length, cache.slice(0, k)).legTimes.length >= k + extra.length;
+  const T = +(process.env.SECS ?? 8) * 1000, end = { x: rec.x, y: rec.y, r: 1.1, air: true };
+  for (const { k } of starts.slice(0, 3)) for (const hold of [{ stick: true }, undefined, { heavy: true }]) for (const who of [0, 1] as const) if (!how && go(k, [{ who, ...end, hold }], T)) how = `from stop ${k}${hold ? ` holding ${Object.keys(hold)}` : ''}`;
+  for (const { k } of starts.slice(0, 4)) for (const who of [0, 1] as const) if (!how && go(k, [{ who, ...end, hold: { stick: true }, other: { stick: true } }], T)) how = `from stop ${k} on the strand`;
+  for (const { k } of starts.slice(0, 2)) for (const dx of [0, -3, 3]) if (!how && go(k, [{ who: 2, x: rec.x + dx, y: gy, r: 2, act: 'fuse' }, { who: 2, x: rec.x, y: rec.y, r: 40, act: 'split' }, { who: 2, ...end, hold: { stick: true } }], T)) how = `from stop ${k} with a split jump`;
+  console.log(`${how ? 'ok  ' : 'NOT FOUND'} ${lv.id} record ${+a[2] + 1} at ${rec.x},${rec.y} ${how}`); process.exit();
+}
+const ids = a.length ? a : CAMPAIGN.map((l) => l.id), me = fileURLToPath(import.meta.url), q = ids.flatMap((i) => (i.includes(':') ? [i.split(':')] : [0, 1, 2].map((r) => [i, String(r)]))); const next = async (): Promise<void> => { const j = q.shift(); if (!j) return; await new Promise<void>((d) => spawn(process.execPath, ['--import', 'tsx', me, '--one', ...j], { stdio: 'inherit' }).on('exit', () => d())); return next(); }; await Promise.all(Array.from({ length: Math.max(2, cpus().length - 3) }, next));
