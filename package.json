@@ -1,0 +1,27 @@
+{
+  "name": "lampmates",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5199 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "playthrough": "tsx tools/playthrough.ts",
+    "difficulty": "tsx tools/clumsy.ts",
+    "versus-check": "tsx tools/versus.ts",
+    "records-check": "tsx tools/records.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@fontsource/josefin-sans": "^5.3.1",
+    "@fontsource/shrikhand": "^5.3.1"
+  }
+}
