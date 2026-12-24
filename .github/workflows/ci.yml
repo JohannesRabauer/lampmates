@@ -33,9 +33,13 @@ jobs:
           path: dist
 
   playthrough:
-    name: Finish all levels
+    name: Finish levels (${{ matrix.levels }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: # one runner per chapter, all at the same time
+        levels: [bar1 bar2 bar3, cel1 cel2 cel3, dis1 dis2 dis3, roof1 roof2 roof3]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -43,9 +47,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run playthrough
+      - run: npm run playthrough -- ${{ matrix.levels }}
         env:
-          JOBS: 4
+          JOBS: 3
           SECS: 900 # search time per level, runners are slower than a desktop PC
 
   deploy:
