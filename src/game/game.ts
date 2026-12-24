@@ -12,6 +12,7 @@ import { fromCode, mergeSave, toCode, writeSave, type Save } from './save';
 import { PIECES, REWARDS, SLOTS, addRecords, cleanLooks, newAt, nextPiece, pieceName } from './skins';
 import { paint } from './scenes';
 import { dress, portrait } from '../render/studio';
+import { Sharp, minScale } from './sharp';
 import { drift } from './drift';
 import { findTips, tipNow } from './tips';
 import { Solo } from './solo';
@@ -30,7 +31,7 @@ export class Game {
   state: 'title' | 'play' | 'pause' | 'over' = 'title'; idx = 0; lv: LevelDef = TITLE; cam: Cam = { x: 9, y: 8, hh: 8 }; time = 0; t = 0; acc = 0; last = 0; slow = 0; fade = 0; failT = 0; doneT = 0;
   bubs: { el: HTMLElement; who: number; life: number }[] = []; queue: { who: number; text: string }[] = []; 
   down = new Set<string>(); tips: ReturnType<typeof findTips> = []; tipEl = document.createElement('div'); tipKey = '';
-  playback: Input[][] | null = null; frame = 0; joining: ((d: Dev) => void) | null = null; ft: number[] = []; joinBack = () => {}; auto = 0;
+  playback: Input[][] | null = null; frame = 0; joining: ((d: Dev) => void) | null = null; joinBack = () => {}; auto = 0;
 
   constructor(public save: Save) {
     this.tipEl.className = 'tip'; this.tipEl.hidden = true; this.hud.after(this.tipEl); this.wear();
@@ -67,8 +68,9 @@ export class Game {
   after(real: number) {
     this.drawHud(); this.drawTalk(real); this.drawTip(); this.adapt(real);
   }
-  /** Lower the resolution when the device cannot keep up. */
-  adapt(dt: number) { if (document.hidden || dt >= 0.1) return; this.ft.push(dt); if (this.ft.length < 90) return; const s = [...this.ft].sort((a, b) => a - b)[45]; this.ft = []; if (s > 0.0215 && this.r.scale > 0.5) { this.r.scale *= 0.82; this.r.steps = Math.max(8, this.r.steps - 4); } }
+  /** The resolution follows what the device can do, see sharp.ts. */
+  sharp = new Sharp();
+  adapt(dt: number) { if (document.hidden || this.film) return; this.sharp.frame(dt, minScale(devicePixelRatio)); this.r.scale = this.sharp.scale; this.r.steps = this.sharp.scale < 0.9 ? 10 : 18; }
 
   tick() {
     let ins: Input[]; const s = this.sim;

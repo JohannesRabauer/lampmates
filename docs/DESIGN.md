@@ -64,6 +64,10 @@ The game is inspired by Gish but copies no code, levels, art, sound or names. Th
 - Colours and their palettes are in `src/render/looks.ts`, what unlocks when is in `src/game/skins.ts`.
 - A dialog that appears during play ignores input for 0.9 seconds and until all buttons were let go (`UI.lock`).
 
+## Sharpness
+
+`src/game/sharp.ts` lowers the drawing resolution on devices that cannot keep up. It keeps the lower one only if the frames really get faster, and climbs back when there is room. A browser that throttles its frames would otherwise make the game blurry for nothing.
+
 ## Saving
 
 `src/game/save.ts` keeps the save in localStorage and nowhere else. The code (`LM1-...`) packs the same data into fewer than 150 characters with a checksum. Levels are stored by their place in `IDS`, so **only ever append to `IDS`**, otherwise old codes load into the wrong levels. Loading merges: the better result per level wins, records are added up.
