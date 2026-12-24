@@ -63,6 +63,8 @@ export class Sim {
   ents: Ent[] = [];
   sig: Record<string, boolean> = {};
   strand = 0; // 0 = none, otherwise its length
+  /** Playing alone: the blob nobody steers cannot be hurt (-1 = both are steered), damage is a bit softer, and drop lets the partner appear without ground below. */
+  guard = -1; soft = 1; drop = false;
   t = 0;
   ev: Ev[] = [];
   done = false; failed = false;
@@ -111,7 +113,7 @@ export class Sim {
     s.pl = this.pl.map((p) => ({ ...p, prev: { ...p.prev }, inp: { ...p.inp } }));
     s.bodies = this.bodies.map((b) => ({ ...b }));
     s.ents = this.ents.map((e) => ({ ...e }));
-    s.sig = { ...this.sig }; s.strand = this.strand; s.t = this.t; s.done = this.done; s.failed = this.failed;
+    s.sig = { ...this.sig }; s.strand = this.strand; s.t = this.t; s.done = this.done; s.failed = this.failed; s.guard = this.guard; s.soft = this.soft; s.drop = this.drop;
     s.check = [this.check[0], this.check[1]]; s.records = this.records; s.mask = this.mask; s.deaths = this.deaths;
     s.score = this.score.slice(); s.clock = this.clock; s.serve = this.serve; s.rng = this.rng; s.zone = this.zone; s.rng2 = this.rng2; s.bumpT = this.bumpT; s.roundT = this.roundT; s.kx = this.kx.slice(); s.ky = this.ky.slice(); s.touching = this.touching; s.boss = this.boss;
     return s;
@@ -423,8 +425,8 @@ export class Sim {
 
   // ---------------------------------------------------------------- rules used from inside the solver
   hurt(p: number, dmg: number, nx: number, ny: number, src = -1) {
-    const P = this.pl[p]; if (P.inv > 0 || !P.alive || this.done) return;
-    P.hp -= dmg; P.inv = 0.9; P.hurtBy = src;
+    const P = this.pl[p]; if (P.inv > 0 || !P.alive || this.done || p === this.guard) return;
+    P.hp -= dmg * this.soft; P.inv = 0.9; P.hurtBy = src;
     const kick = this.blobs.find((b) => b.mem.includes(p)); if (kick) for (const i of kick.ring) { this.kx[i] += nx * 7; this.ky[i] += ny * 7 + (ny > -0.3 ? 3 : 0); }
     for (const m of kick?.mem ?? []) if (m !== p) this.pl[m].inv = 0.9;
     this.emit('hurt', P.cx, P.cy, p, dmg);
@@ -491,7 +493,7 @@ export class Sim {
       }
       for (let p = 0; p < 2; p++) if (this.pl[p].callT > 0.35 && !this.fused && this.pl[1 - p].alive && this.pl[p].alive) {
         const P = this.pl[p], Q = this.pl[1 - p]; P.callT = -99;
-        if (Math.hypot(P.cx - Q.cx, P.cy - Q.cy) > 2.2) { this.emit('pop', P.cx, P.cy, p); this.toBubble(p, 0.5); }
+        if (p === this.guard || Math.hypot(P.cx - Q.cx, P.cy - Q.cy) > 2.2) { this.emit('pop', P.cx, P.cy, p); this.toBubble(p, 0.5); }
       }
       this.strandLogic();
     }
@@ -698,7 +700,7 @@ export class Sim {
   // boss: s = 0 hunting, 1 winding up, 2 dropping, 3 down and open, 4 rising. v = fuses left
   bossMove(e: Ent, b: Body, goTo: (b: Body, x: number, y: number, s: number) => void) {
     if (e.d.t !== 'boss') return; if (e.d.kind) { this.smallBoss(e, b, goTo); return; } const d = e.d, rage = 5 - e.v;
-    e.t -= DT; const live = this.pl.filter((p) => p.alive); if (e.dead || !live.length) { if (e.dead) goTo(b, b.x, d.floor - 6, 6); else goTo(b, d.x, d.y, 3); return; }
+    e.t -= DT; const live = this.targets(); if (e.dead || !live.length) { if (e.dead) goTo(b, b.x, d.floor - 6, 6); else goTo(b, d.x, d.y, 3); return; }
     const tgt = live.reduce((a, p) => (Math.abs(p.cx - b.x) < Math.abs(a.cx - b.x) ? p : a));
     if (e.s === 0) {
       goTo(b, clamp(tgt.cx, d.x0 + 2, d.x1 - 2), d.y + Math.sin(this.t * 2) * 0.4, 3.6 + rage * 0.7);
@@ -718,8 +720,8 @@ export class Sim {
    *  Ice machine: s = 0 sits, 1 hops at you, 2 shakes, 3 overheated with its lid open, 4 closes.
    *  Vacuum cleaner: s = 0 sucks you in, 1 revs up, 2 charges, 3 crashed with its lid open, 4 turns. */
   smallBoss(e: Ent, b: Body, goTo: (b: Body, x: number, y: number, s: number) => void) {
-    if (e.d.t !== 'boss') return; const d = e.d, B = bossOf(d), rage = B.hits - e.v, y0 = d.floor + B.hh, live = this.pl.filter((p) => p.alive);
-    const inside = live.some((P) => Math.abs(P.cx - b.x) < B.hw + 0.3 && Math.abs(P.cy - b.y) < B.hh + 0.3), hitFloor = (reach: number, dmg: number) => { for (let p = 0; p < 2; p++) { const P = this.pl[p], dx = P.cx - b.x; if (P.alive && Math.abs(dx) < reach && P.cy < d.floor + 1.5) this.hurt(p, dmg, Math.sign(dx) || 1, 0.6); } };
+    if (e.d.t !== 'boss') return; const d = e.d, B = bossOf(d), rage = B.hits - e.v, y0 = d.floor + B.hh, live = this.targets();
+    const inside = this.pl.some((P) => P.alive && Math.abs(P.cx - b.x) < B.hw + 0.3 && Math.abs(P.cy - b.y) < B.hh + 0.3), hitFloor = (reach: number, dmg: number) => { for (let p = 0; p < 2; p++) { const P = this.pl[p], dx = P.cx - b.x; if (P.alive && Math.abs(dx) < reach && P.cy < d.floor + 1.5) this.hurt(p, dmg, Math.sign(dx) || 1, 0.6); } };
     // nobody rides along: whoever sits on the lid is thrown off
     const shake = () => { for (const q of this.blobs) for (const p of q.mem) { const P = this.pl[p]; if (Math.abs(P.cx - b.x) < B.hw + 0.4 && P.cy > b.y + B.hh && P.cy < b.y + B.hh + 1.3) for (let i = p * N; i < p * N + N; i++) { this.ky[i] += 11; this.kx[i] += (Math.sign(P.cx - b.x) || 1) * 7; } } };
     e.t -= DT; if (e.dead) { b.ghost = true; goTo(b, b.x, y0, 8); return; } if (!live.length) { e.s = 0; e.n = 0; e.t = 2; goTo(b, b.x, y0, 8); return; }
@@ -755,7 +757,7 @@ export class Sim {
       else if (e.s === 4) { b.vx = b.vy = 0; if (e.t <= 0) { e.s = 0; e.t = 2.8 - rage * 0.35; } }
       if (e.s < 2) for (let p = 0; p < 2; p++) {
         // the pull: hold on with Stick or be heavy
-        const P = this.pl[p], dx = (P.cx - b.x) * e.vx; if (!P.alive || dx < 0 || dx > 10 || P.cy > d.floor + 3.4) continue;
+        const P = this.pl[p], dx = (P.cx - b.x) * e.vx; if (!P.alive || p === this.guard || dx < 0 || dx > 10 || P.cy > d.floor + 3.4) continue;
         if (!P.stuck) for (let i = p * N; i < p * N + N; i++) this.kx[i] -= e.vx * (P.inp.heavy ? 0.05 : 0.17);
         if (dx < B.hw + 0.85 && P.cy < b.y + 0.9) this.hurt(p, 14, e.vx, 0.7);
       }
@@ -780,10 +782,11 @@ export class Sim {
     const P = this.pl[p]; this.emit('cold', P.cx, P.cy, p); this.toBubble(p, this.lv.versus ? 1.2 : 2.2); P.hp = this.lv.versus ? 100 : 60; this.deaths++;
   }
 
-  freeSpot(cx: number, cy: number): [number, number] | null {
+  freeSpot(cx: number, cy: number, safeOnly = false): [number, number] | null {
     // first look for a place with something to stand on, then for any free place
-    for (const safe of [true, false]) for (const [dx, dy] of [[-1.8, 0.3], [1.8, 0.3], [-1.8, 1.5], [1.8, 1.5], [0, 1.9], [0, -1.9]]) {
-      const X = cx + dx, Y = cy + dy; if (safe && dx && !(this.queryTiles(X, Y - 1.5, 0.9) && qm !== T.SHARD) && !this.inOil(X, Y)) continue; if (this.queryTiles(X, Y, BALL_R)) continue;
+    const floor = (x: number, y: number) => { for (let k = 1; k <= 3; k++) { const m = this.tile(Math.floor(x), Math.floor(y - k)); if (m !== T.EMPTY) return m !== T.SHARD; } return false; };
+    for (const safe of safeOnly ? [true] : [true, false]) for (const [dx, dy] of [[-1.8, 0.3], [1.8, 0.3], [-1.8, 1.5], [1.8, 1.5], [0, 1.9], [0, -1.9]]) {
+      const X = cx + dx, Y = cy + dy; if (safe && (dx || safeOnly) && !(this.queryTiles(X, Y - 1.5, 0.9) && qm !== T.SHARD) && !this.inOil(X, Y)) continue; if (this.queryTiles(X, Y, BALL_R)) continue; if (safeOnly && !this.inOil(X, Y) && !(floor(X - 0.5, Y) && floor(X + 0.5, Y))) continue;
       if (this.bodies.some((b) => { this.queryBody(b, X, Y); return bd < BALL_R; })) continue;
       return [X, Y];
     }
@@ -821,9 +824,10 @@ export class Sim {
         P.bubble -= DT; const Q = pl[1 - p];
         if (this.lv.versus) { if (P.bubble <= 0) { const s = this.lv.spawn[p]; this.place(p, s[0], s[1]); P.inv = 1.5; P.hp = 100; this.emit('pop', s[0], s[1], p); } continue; }
         const tx = Q.alive ? Q.cx : this.check[0], ty = Q.alive ? Q.cy + 1.8 : this.check[1]; P.bx += (tx - P.bx) * 0.09; P.by += (ty - P.by) * 0.09; P.cx = P.bx; P.cy = P.by;
-        if (P.bubble <= 0 && Q.alive && !this.fused) { const s = this.freeSpot(Q.cx, Q.cy); if (s) { this.place(p, s[0], s[1]); P.inv = 1.2; this.emit('pop', s[0], s[1], p); } }
+        if (P.bubble <= 0 && Q.alive && !this.fused) { const s = this.freeSpot(Q.cx, Q.cy, p === this.guard && !this.drop && P.bubble > -8); if (s) { this.place(p, s[0], s[1]); P.inv = 1.2; this.emit('pop', s[0], s[1], p); } }
         continue;
       }
+      if (p === this.guard) { P.hp = Math.min(100, P.hp + 6 * DT); if (P.cy < -2) { this.toBubble(p, 0.3); continue; } }
       if (P.cy < -2) { P.hp = 0; }
       if (P.hp <= 0) this.kill(p);
     }
@@ -875,9 +879,9 @@ export class Sim {
 
   /** Cold light: drains heat while it falls on a player. */
   chill(p: number, x: number, y: number, a: number, half: number, len: number, rate: number) {
-    const P = this.pl[p]; if (!P.alive || P.inv > 0.4) return; const dx = P.cx - x, dy = P.cy - y, d = Math.hypot(dx, dy); if (d > len) return;
+    const P = this.pl[p]; if (!P.alive || P.inv > 0.4 || p === this.guard) return; const dx = P.cx - x, dy = P.cy - y, d = Math.hypot(dx, dy); if (d > len) return;
     let da = Math.atan2(dy, dx) - a; da = Math.atan2(Math.sin(da), Math.cos(da));
-    if (Math.abs(da) < half + 0.3 / Math.max(d, 1) && this.sight(x, y, P.cx, P.cy) && !this.shaded(x, y, P.cx, P.cy)) { P.hp -= rate * DT; P.cold = Math.min(1, P.cold + DT * 6); this.emit('chilled', P.cx, P.cy, p); }
+    if (Math.abs(da) < half + 0.3 / Math.max(d, 1) && this.sight(x, y, P.cx, P.cy) && !this.shaded(x, y, P.cx, P.cy)) { P.hp -= rate * this.soft * DT; P.cold = Math.min(1, P.cold + DT * 6); this.emit('chilled', P.cx, P.cy, p); }
   }
   shaded(x0: number, y0: number, x1: number, y1: number) {
     const n = 12; for (const b of this.bodies) if (b.tag !== 'boss') for (let k = 1; k < n; k++) { this.queryBody(b, x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n); if (bd < 0) return true; } return false;
@@ -891,6 +895,9 @@ export class Sim {
       const l = Math.hypot(P.cx - e.x, P.cy - e.y) || 1; this.hurt(p, dmg, (P.cx - e.x) / l, Math.max(0.3, (P.cy - e.y) / l));
     }
   }
+
+  /** Whom a boss goes for: the blobs that somebody steers. */
+  targets() { return this.pl.filter((P, p) => P.alive && p !== this.guard); }
 
   bossRules(e: Ent) {
     if (e.d.t !== 'boss') return; const b = this.bodies[e.body], B = bossOf(e.d), frost = !e.d.kind; e.x = b.x; e.y = b.y;

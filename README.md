@@ -17,7 +17,7 @@ Then open http://localhost:5199. `npm run build` puts a static site into `dist/`
 
 - **14 levels in 4 chapters**, with an animated story and three bosses. Each level has three hidden records and a gold time.
 - **Together:** two players on one screen with any mix of gamepads, keyboard and mouse.
-- **Alone:** you steer one blob and switch between them. The other keeps holding on to whatever it was doing.
+- **Alone:** you steer one blob and the other comes along by itself. It cannot be hurt, and if you go cold you carry on as the other one. Switch when a puzzle needs both: whoever stays behind holds the plate or the ceiling, and follows again when that is done.
 - **Looks:** every finished level unlocks a colour, a hat, a pair of eyes or an extra, for either blob. Records unlock more looks and pictures for the wall.
 - **Six languages:** German, English, Spanish, Simplified Chinese, Russian and Arabic. The game starts in the language of your browser. Switch on the title screen or in the settings.
 - **Versus:** four arenas, for two players or against the house.
@@ -57,6 +57,7 @@ Load the code or the file in any browser to carry on there. Loading never loses 
 |---|---|
 | `npm test` | physics, solo control, versus and level tests |
 | `npm run playthrough` | an automatic player finishes all 14 levels using only button presses |
+| `npm run solo-check` | the same for one person alone, with the partner that follows |
 | `npm run difficulty` | a slow, clumsy player tries every section, to find unfair spots (run `playthrough` first) |
 | `npm run records-check` | searches a way to each hidden record (run `playthrough` first, takes a few minutes) |
 | `npm run versus-check` | CPU against CPU in every arena |

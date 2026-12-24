@@ -25,9 +25,26 @@ describe('two blobs pushing each other', () => {
 describe('solo control', () => {
   const play = (s: Sim, c: Solo, secs: number, r: Raw) => { for (let k = 0; k < secs * 60; k++) s.step(c.step(s, r)); };
   it('a tap swaps, holding calls the partner over', () => {
-    const s = new Sim(CAMPAIGN[0]), c = new Solo(); s.place(0, 9, 4); s.place(1, 6, 4); play(s, c, 1.2, R({ x: 1 })); expect(c.active).toBe(0); expect(dist(s)).toBeGreaterThan(5);
-    play(s, c, 0.1, R({ swap: true })); play(s, c, 0.1, R()); expect(c.active).toBe(1); expect(s.pl.every((p) => p.alive)).toBe(true);
+    const s = new Sim(CAMPAIGN[0]), c = new Solo(); s.place(0, 9, 4); s.place(1, 6, 4); play(s, c, 0.1, R({ swap: true })); play(s, c, 0.1, R()); expect(c.active).toBe(1); expect(s.pl.every((p) => p.alive)).toBe(true);
     play(s, c, 0.8, R({ swap: true })); play(s, c, 2, R()); expect(c.active).toBe(1); expect(dist(s)).toBeLessThan(4);
+  });
+  const go = (s: Sim, c: Solo, secs: number, r: Raw, watch: () => void) => { for (let k = 0; k < secs * 60; k++) { s.step(c.step(s, r)); watch(); } };
+  it('the partner comes along by itself, over ground and over a pit', () => {
+    const s = new Sim(CAMPAIGN[0]), c = new Solo(); play(s, c, 2, R({ x: 1 })); play(s, c, 1.5, R()); expect(c.active).toBe(0); expect(s.pl[0].cx).toBeGreaterThan(12); expect(dist(s)).toBeLessThan(4);
+    s.place(0, 30, 7); play(s, c, 3, R()); expect(s.pl[1].alive).toBe(true); expect(dist(s)).toBeLessThan(4); // the pit is at 26 to 29
+  });
+  it('the partner does not stand in the way', () => {
+    const s = new Sim(CAMPAIGN[0]), c = new Solo(); s.place(0, 5, 4); s.place(1, 7, 4); let t = 0; go(s, c, 3, R({ x: 1 }), () => { if (s.pl[0].cx < 14) t++; }); expect(t / 60).toBeLessThan(1.8);
+  });
+  it('the partner cannot be hurt, the one you steer can', () => {
+    const s = new Sim(CAMPAIGN[0]), c = new Solo(); play(s, c, 0.2, R()); s.pl[1].hp = 50; s.hurt(1, 20, 0, 1); expect(s.pl[1].hp).toBe(50); s.hurt(0, 20, 0, 1); expect(s.pl[0].hp).toBe(85); play(s, c, 2, R()); expect(s.pl[1].hp).toBeGreaterThan(55);
+  });
+  it('going cold, you carry on as the other one', () => {
+    const s = new Sim(CAMPAIGN[0]), c = new Solo(); play(s, c, 0.5, R()); s.kill(0); play(s, c, 0.1, R()); expect(c.active).toBe(1); play(s, c, 4, R()); expect(s.failed).toBe(false); expect(s.pl[0].alive).toBe(true);
+  });
+  it('whoever is left on a plate stays there until another plate takes over', () => {
+    const lv = CAMPAIGN.find((l) => l.id === 'bar2')!, s = new Sim(lv), c = new Solo(); s.place(0, 9, 4); s.place(1, 11.5, 4); play(s, c, 0.5, R()); play(s, c, 0.1, R({ swap: true })); play(s, c, 0.1, R()); expect(c.active).toBe(1);
+    go(s, c, 1.05, R({ x: 1 }), () => {}); expect(Math.abs(s.pl[0].cx - 9)).toBeLessThan(1.5); expect(s.sig.a).toBe(true); s.place(1, 20, 4); play(s, c, 3, R()); expect(dist(s)).toBeLessThan(4);
   });
   it('the parked blob keeps holding on', () => {
     const s = new Sim(CAMPAIGN[0]), c = new Solo(); play(s, c, 0.5, R({ stick: true, swap: false })); play(s, c, 0.1, R({ stick: true, swap: true })); play(s, c, 0.3, R()); expect(c.active).toBe(1); expect(s.pl[0].inp.stick).toBe(true);

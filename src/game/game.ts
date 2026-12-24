@@ -14,7 +14,7 @@ import { paint } from './scenes';
 import { dress, portrait } from '../render/studio';
 import { Sharp, minScale } from './sharp';
 import { drift } from './drift';
-import { findTips, tipNow } from './tips';
+import { ALONE, findTips, tipNow } from './tips';
 import { Solo } from './solo';
 import { CHAPTERS, ENDING, NAMES, PICTURES, PROLOGUE, type Beat } from './story';
 import { UI, esc } from './ui';
@@ -84,7 +84,7 @@ export class Game {
     this.frame++; this.inp.fresh.clear(); s.step(ins); for (const e of s.ev) this.event(e);
     if (this.state === 'play') {
       if (!s.done) this.time += DT;
-      if (s.failed) { this.failT += DT; if (this.failT > 1.5) { this.failT = 0; this.fade = 0; s.revive(); this.solo.latch = noInput(); } }
+      if (s.failed) { this.failT += DT; if (this.failT > 1.5) { this.failT = 0; this.fade = 0; s.revive(); this.solo.reset(); } }
       if (s.done) {
         const was = this.doneT, g = this.lv.versus ? undefined : this.lv.ents.find((e) => e.t === 'goal'); this.doneT += DT;
         if (g && was < 1.35 && this.doneT >= 1.35) { this.event({ t: 'ignite', x: g.x, y: g.y, p: -1, v: 1 }); this.banner(t('Let it glow!')); }
@@ -100,7 +100,7 @@ export class Game {
 
   event(e: import('../sim/sim').Ev) {
     if (this.state === 'title' && e.t !== 'swim') { if (e.t === 'land') return; } this.r.event(e); if (this.state !== 'title') this.a.event(e);
-    if (e.t === 'say') this.queue.push({ who: e.p, text: this.fill(t(e.s!)) }); if (e.t === 'bosshit' || e.t === 'bossdead') this.slow = e.t === 'bossdead' ? 1.2 : 0.35;
+    if (e.t === 'say') this.queue.push({ who: e.p, text: this.fill(t((this.mode === 'solo' && ALONE[e.s!]) || e.s!)) }); if (e.t === 'bosshit' || e.t === 'bossdead') this.slow = e.t === 'bossdead' ? 1.2 : 0.35;
     if (e.t === 'bossdead') { const d = this.sim.ents[this.sim.boss].d, k = d.t === 'boss' ? d.kind : undefined; this.queue.push({ who: 2, text: k === 'ice' ? t('Fine. No ice, then. The chute is behind me.') : k === 'vac' ? t('Bag full. Nobody ever gets wax out of a carpet anyway.') : t('I was only ever told to keep the light on. Nobody said it could be warm.') }); }
     if (['hurt', 'split', 'slam', 'cold', 'boing', 'bosshit', 'thud', 'crash', 'ignite'].includes(e.t)) this.inp.rumble(this.mode === 'coop' && e.p >= 0 ? this.seats[e.p] : null, e.t === 'boing' ? 0.3 : 0.75, 160);
   }
@@ -206,7 +206,7 @@ export class Game {
   help(back: () => void) {
     const L = (d: Dev, a: Act) => this.word(this.inp.label(d, a)), or = (a: string, b: string) => t('{0} or {1}', a, b), hold = (a: string) => t('Hold {0}', a), acts: [string, Act][] = [['Puff up (jump)', 'expand'], ['Stick', 'stick'], ['Heavy', 'heavy'], ['Slick', 'slick'], ['Fuse or split', 'fuse'], ['Alone: switch blob', 'swap']], pad: Record<string, string> = { expand: 'A', stick: or('X', 'RT'), heavy: or('B', 'LT'), slick: 'Y', fuse: 'RB', swap: 'LB' };
     const R = [['Roll', t('Left stick'), 'W A S D', t('Arrow keys'), t('Ball follows the pointer'), t('Left thumb')], ...acts.map(([n, a]) => [n, pad[a], L('kb', a), L('kb2', a), L('mouse', a), L('touch', a)]), ['Call partner', hold('LB'), hold(L('kb', 'swap')), hold(L('kb2', 'swap')), t('Hold wheel button'), hold(L('touch', 'swap'))]];
-    this.ui.show(`<div class="panel wide"><h2>${t('Controls')}</h2><div class="scrollx"><table class="keys"><tr><th></th>${['Gamepad', 'Keyboard', 'Second keyboard player', 'Mouse only', 'Touch'].map((h) => `<th>${t(h)}</th>`).join('')}</tr>${R.map((r) => `<tr><th>${t(r[0])}</th>${r.slice(1).map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></div><p style="margin-top:14px">${t('Puff up right as you land to bounce higher. Hold Stick to climb. When both hold Stick and touch, a wax strand joins you. To fuse, get close and both press Fuse. You stay one ball until somebody presses it again.')}</p><div class="row"></div></div>`, 'mid dim', [{ label: t('Back'), go: back }], '.row', back);
+    this.ui.show(`<div class="panel wide"><h2>${t('Controls')}</h2><div class="scrollx"><table class="keys"><tr><th></th>${['Gamepad', 'Keyboard', 'Second keyboard player', 'Mouse only', 'Touch'].map((h) => `<th>${t(h)}</th>`).join('')}</tr>${R.map((r) => `<tr><th>${t(r[0])}</th>${r.slice(1).map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></div><p style="margin-top:14px">${t('Puff up right as you land to bounce higher. Hold Stick to climb. When both hold Stick and touch, a wax strand joins you. To fuse, get close and both press Fuse. You stay one ball until somebody presses it again.')} ${t('When you play alone, the other blob follows you by itself and cannot be hurt. If you go cold, you carry on as the other one.')}</p><div class="row"></div></div>`, 'mid dim', [{ label: t('Back'), go: back }], '.row', back);
   }
   langItem() { const l = LANGS.find((q) => q.id === getLang())!; return { label: `${t('Language')}: ${l.name}`, cls: 'lang', html: `${flag(l.id)}<span>${l.name}</span>` }; }
   languageMenu(back: () => void) {
@@ -252,7 +252,7 @@ export class Game {
   drawHud() {
     const on = this.state === 'play' || this.state === 'pause'; this.hud.hidden = !on; this.touchEl.hidden = !(on && this.state === 'play' && this.inp.last === 'touch'); if (!on) return; const s = this.sim, lv = this.lv;
     const boss = s.boss >= 0 ? s.ents[s.boss].v : -1, sc = s.score.map(Math.floor), key = [s.pl.map((p) => `${Math.round(p.hp)}${p.alive}`), this.solo.active, s.pl[0].sparks + s.pl[1].sparks, s.records, Math.floor(this.time), boss, sc, Math.ceil(s.clock), Math.ceil(s.serve), !!this.bannerEl?.isConnected].join(); if (key === this.hudKey) return; this.hudKey = key;
-    const bar = (p: number) => `<div class="bar b${p} ${this.mode === 'solo' && !lv.versus && this.solo.active === p ? 'act' : ''} ${s.pl[p].hp < 30 ? 'low' : ''}" title="${NAMES[p]}"><i style="width:${Math.max(0, s.pl[p].alive ? s.pl[p].hp : 0)}%"></i></div>`;
+    const bar = (p: number) => `<div class="bar b${p} ${this.mode === 'solo' && !lv.versus && this.solo.active === p ? 'act' : ''} ${s.pl[p].hp < 30 ? 'low' : ''}" title="${NAMES[p]}"><i style="width:${Math.max(0, s.pl[p].alive || p === s.guard ? s.pl[p].hp : 0)}%"></i></div>`;
     let h = `<div class="heat">${bar(0)}${bar(1)}</div>`; if (lv.versus) h += `<div class="score"><span>${sc[0]}</span>${s.clock ? `<small>${Math.ceil(s.clock)}</small>` : ''}<span>${sc[1]}</span></div>`; else h += `<div class="got">${t('Sparks')} ${s.pl[0].sparks + s.pl[1].sparks - s.records}<br>${t('Records')} ${s.records}/3<br>${fmt(this.time)}</div>`;
     if (boss > 0) h += `<div class="boss">${Array.from({ length: bossOf(s.ents[s.boss].d).hits }, (_, i) => i + 1).map((i) => `<i class="${i > boss ? 'off' : ''}"></i>`).join('')}</div>`; if (lv.versus && s.serve > 0) h += `<div class="big" style="top:42%">${Math.ceil(s.serve)}</div>`; const keep = this.bannerEl; this.hud.innerHTML = h; if (keep) setTimeout(() => {}, 0); if (keep && !keep.dataset.done) { this.hud.append(keep); }
     if (keep && !keep.dataset.t) { keep.dataset.t = '1'; setTimeout(() => { keep.dataset.done = '1'; keep.remove(); }, 2100); }
@@ -266,17 +266,17 @@ export class Game {
   }
   word(l: { sign: string } | { word: string }) { return 'sign' in l ? l.sign : t(l.word); }
   /** The button for an action, as it is called on the device each player really holds. */
-  btn(a: Act, p = -1) { const dev = (q: number): Dev => (this.mode === 'solo' ? this.inp.last : this.seats[q] ?? 'kb'), l = (q: number) => this.word(this.inp.label(dev(q), a)); return p >= 0 ? l(p) : [...new Set([l(0), l(1)])].join(' / '); }
+  btn(a: Act | 'call', p = -1) { const dev = (q: number): Dev => (this.mode === 'solo' ? this.inp.last : this.seats[q] ?? 'kb'), l = (q: number) => this.word(this.inp.label(dev(q), a === 'call' ? (dev(q) === 'mouse' ? 'fuse' : 'swap') : a)); return p >= 0 ? l(p) : [...new Set([l(0), l(1)])].join(' / '); }
   fill(s: string) { return s.replace(/\{(\w+)\}/g, (_, a) => this.btn(a as Act)); }
   /** Buttons for fusing, shown right where they are needed and whenever one of the two is waiting for the other. */
   drawTip() {
-    const s = this.sim, lv = this.lv, el = this.tipEl, off = () => { el.hidden = true; this.tipKey = ''; }; if (this.state !== 'play' || lv.versus || s.done || s.failed || !s.pl[0].alive || !s.pl[1].alive) return off();
-    const [A, B] = s.pl, wait = s.pl.map((P) => !s.fused && P.fuseT < FUSE_WAIT), tip = tipNow(this.tips, s); if (!tip && !wait[0] && !wait[1]) return off(); if (s.fused && !tip) return off();
+    const s = this.sim, lv = this.lv, el = this.tipEl, off = () => { el.hidden = true; this.tipKey = ''; }, swing = this.mode === 'solo' && !this.playback && this.solo.hint; if (this.state !== 'play' || lv.versus || s.done || s.failed || (!swing && !s.pl[0].alive) || (!swing && !s.pl[1].alive)) return off();
+    const [A, B] = s.pl, wait = s.pl.map((P) => !s.fused && P.fuseT < FUSE_WAIT), tip = tipNow(this.tips, s); if (!swing && !tip && !wait[0] && !wait[1]) return off(); if (s.fused && !tip) return off();
     const kbd = (x: string) => `<kbd>${esc(x)}</kbd>`; let h: string;
-    if (s.fused) h = `<span>${esc(t(tip!.text)).replace(/\{(\w+)\}/g, (_, a) => kbd(this.btn(a as Act)))}</span>`;
+    if (s.fused || swing) h = `<span>${esc(t(swing ? Object.values(ALONE)[1] : tip!.text)).replace(/\{(\w+)\}/g, (_, a) => kbd(this.btn(a as Act)))}</span>`;
     else { const pr = (p?: number) => `<span>${t('press {0}', '\u0001').replace('\u0001', kbd(this.btn('fuse', p)))}</span>`; const far = (wait[0] || wait[1]) && Math.hypot(A.cx - B.cx, A.cy - B.cy) > 3; h = `<b>${t(far ? 'Get closer' : 'Melt together')}</b>` + (this.mode === 'solo' ? pr() : [0, 1].map((p) => `<span class="w${p}">${NAMES[p]}: ${wait[p] ? t('ready') : pr(p)}</span>`).join('')); }
     el.hidden = false; if (h !== this.tipKey) { this.tipKey = h; el.innerHTML = h; }
-    const P = this.mode === 'solo' ? s.pl[this.solo.active] : null, a = this.toScreen(P ? P.cx : (A.cx + B.cx) / 2, (P ? P.cy : Math.min(A.cy, B.cy)) - 1.5), w = el.offsetWidth, x = Math.max(w / 2 + 10, Math.min(innerWidth - w / 2 - 10, a.x)), y = Math.max(80, Math.min(innerHeight - el.offsetHeight - 14, a.y)); el.style.transform = `translate(${Math.round(x - w / 2)}px, ${Math.round(y)}px)`;
+    const P = this.mode === 'solo' ? s.pl[this.solo.active] : null, over = swing && this.inp.last === 'touch', a = this.toScreen(P ? P.cx : (A.cx + B.cx) / 2, (P ? P.cy : Math.min(A.cy, B.cy)) + (over ? 1.1 : swing ? -3.4 : -1.5)), w = el.offsetWidth, x = Math.max(w / 2 + 10, Math.min(innerWidth - w / 2 - 10, a.x)), y = Math.max(80, Math.min(innerHeight - el.offsetHeight - 14, a.y - (over ? el.offsetHeight : 0))) /* the touch buttons are below */; el.style.transform = `translate(${Math.round(x - w / 2)}px, ${Math.round(y)}px)`;
   }
   touchUi() {
     const T = this.inp.touch, el = this.touchEl; el.innerHTML = '<div class="pad"><div class="stk" style="left:110px;bottom:46px;top:auto"><i></i></div></div>'; const B: [string, string, number, number][] = [['expand', 'Puff', 22, 22], ['stick', 'Stick', 128, 20], ['heavy', 'Heavy', 118, 102], ['slick', 'Slick', 36, 128], ['fuse', 'Fuse', 204, 40], ['swap', 'Switch', 196, 122]];

@@ -12,6 +12,7 @@
     "playthrough": "tsx tools/playthrough.ts",
     "difficulty": "tsx tools/clumsy.ts",
     "versus-check": "tsx tools/versus.ts",
+    "solo-check": "tsx tools/solo.ts",
     "records-check": "tsx tools/records.ts"
   },
   "devDependencies": {

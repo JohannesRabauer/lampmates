@@ -8,7 +8,12 @@ The movement is inspired by Gish: you are a soft ball that rolls, squashes, stic
 - **Fuse.** One ball with twice the mass and both faces. It breaks slabs and presses plates that one blob cannot. A press waits 4 seconds for the partner's (`FUSE_WAIT`), and a late press within 0.9 seconds of fusing does not split the ball again. The game shows the needed buttons next to the blobs (`src/game/tips.ts`).
 - **Split.** The ball bursts in two and throws both halves apart.
 
-Alone, you play the same levels with the same two blobs. The one you leave keeps its pose, so a parked blob becomes your anchor. What you hold when you press Switch is what it keeps holding.
+Alone, you play the same levels with the same two blobs, but you only look after one (`src/game/solo.ts`):
+
+- The partner follows by itself. On safe ground it rolls after you, makes way when you roll into it and copies Heavy and Slick. Everywhere else it turns into a bubble and floats along until there is safe ground next to you.
+- It cannot be hurt and warms up (`Sim.guard`), bosses ignore it, and you take a quarter less damage (`Sim.soft`). If you go cold, you carry on as the other one at once.
+- When you press Switch, the one you leave stays and keeps the pose you were holding. It follows again when its job is done: another plate keeps the door open, the swing is over, or you are far away.
+- Hold Switch on a ceiling and the partner hangs on below you, ready to swing.
 
 ## Story
 

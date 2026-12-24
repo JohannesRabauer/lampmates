@@ -82,5 +82,10 @@ describe('the save game as a code', () => {
 });
 
 describe('start screen', () => {
-  it('lets the two float calmly, always apart', () => { const s = new Sim(TITLE); let fast = 0, near = 99; for (let k = 0; k < 60 * 45; k++) { s.step(drift(s, k / 60, false)); if (k > 120) { fast = Math.max(fast, ...s.pl.map((P) => Math.hypot(P.vx, P.vy))); near = Math.min(near, Math.hypot(s.pl[0].cx - s.pl[1].cx, s.pl[0].cy - s.pl[1].cy)); } } expect(fast).toBeLessThan(1.5); expect(near).toBeGreaterThan(2.2); });
+  it('lets the two float calmly, always apart, also when coming back from a level or the looks menu', () => {
+    for (const t0 of [0, 4, 9, 15, 21, 27]) for (const looks of [false, true]) {
+      const s = new Sim(TITLE); let fast = 0, near = 99; for (let k = 0; k < 60 * 40; k++) { const t = t0 + k / 60; s.step(drift(s, t, looks && t % 18 > 11)); if (k > 60) { fast = Math.max(fast, ...s.pl.map((P) => Math.hypot(P.vx, P.vy))); near = Math.min(near, Math.hypot(s.pl[0].cx - s.pl[1].cx, s.pl[0].cy - s.pl[1].cy)); } }
+      expect(fast).toBeLessThan(1.6); expect(near).toBeGreaterThan(2.1);
+    }
+  });
 });

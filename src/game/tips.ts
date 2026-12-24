@@ -18,6 +18,11 @@ export function findTips(lv: LevelDef): Tip[] {
   });
   return out;
 }
+/** What the blobs say instead when one person plays both. */
+export const ALONE: Record<string, string> = {
+  'I will hold the plate. You go.': 'Stand on the plate and switch ({swap}). The one who stays holds the door open and follows later.',
+  'Both hold Stick ({stick}) and touch: a wax strand! One hangs on, one swings.': 'Hang on to the ceiling ({stick}). Fetch your partner (hold {call}), switch ({swap}) and swing across!',
+};
 /** The nearest tip that still matters. Both have to be around, or there is nobody to fuse with. */
 export function tipNow(tips: Tip[], s: Sim): Tip | null {
   let best: Tip | null = null, bd = 1e9;

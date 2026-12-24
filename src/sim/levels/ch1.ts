@@ -24,7 +24,7 @@ function lastOrders(): LevelDef {
 function bottleNeck(): LevelDef {
   const b = new Builder(130, 24); b.spawn = [[4, 4], [6.2, 4]];
   b.rect(0, 0, 2, 24).run(14).run(1).rect(14, 7, 1, 17).add({ t: 'plate', x: 9, y: 3, w: 2.4, need: 10, sig: 'a' }, { t: 'door', x: 14.5, y: 5, w: 0.9, h: 4, dx: 0, dy: 3.9, sig: ['a'] });
-  b.say(8, 4, 1, 'I will hold the plate. You go. (Alone: switch blobs with {swap}. Hold it to call me over.)', 2.6);
+  b.say(8, 4, 1, 'I will hold the plate. You go.', 2.6);
   b.run(9).add({ t: 'plate', x: 20, y: 3, w: 2.4, need: 10, sig: 'a', latch: true }).leg(0, 9, 4, { sig: 'a' }).leg(1, 20, 4, { act: 'call' });
   b.run(16).add({ t: 'chill', x: 28, y: 3.6, x1: 37 }).say(24, 4, 0, 'Ice cubes. Land on them heavy.', 3).sparks(28, 6, 6, 1.6, 0, 0.6).rect(30, 7, 5, 1).add({ t: 'record', x: 32.5, y: 8.8 });
   b.up(5).run(5).add({ t: 'lamp', x: 46.6, y: 9 }).leg(2, 47, 9);

@@ -51,6 +51,10 @@ jobs:
         env:
           JOBS: 3
           SECS: 900 # search time per level, runners are slower than a desktop PC
+      - run: npm run solo-check -- ${{ matrix.levels }}
+        env:
+          JOBS: 3
+          SECS: 600
 
   deploy:
     name: Publish to GitHub Pages

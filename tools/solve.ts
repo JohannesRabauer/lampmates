@@ -1,19 +1,20 @@
 // Finds a way through a level by looking ahead: from every state it tries a set of human-like moves
 // (held for 0.2 s), keeps the most promising ones and repeats. The found inputs are replayed from the start as proof.
 import { T, type Leg, type LevelDef } from '../src/sim/level';
+import type { Solo } from '../src/game/solo';
 import { DT, Sim, noInput, type Input } from '../src/sim/sim';
 
 export interface Result { ok: boolean; time: number; leg: number; deaths: number; hurt: number; frames: Input[][]; at: string; sparks: number; records: number; stuckAt?: [number, number]; ms: number; legTimes: number[] }
 const HOLD = 12;
 type Act = Partial<Input>;
 
-function field(s: Sim, tx: number, ty: number): Float32Array {
+export function field(s: Sim, tx: number, ty: number): Float32Array {
   const { w, h } = s.lv, f = new Float32Array(w * h).fill(1e6), q: number[] = []; const free = (i: number, j: number) => { if (i < 0 || j < 0 || i >= w || j >= h) return false; const m = s.tiles[j * w + i]; return m === T.EMPTY || m === T.CRUMBLE || m === T.SLAB || m === T.UP || m === T.DOWN; };
   const start = Math.min(h - 1, Math.max(0, Math.floor(ty))) * w + Math.min(w - 1, Math.max(0, Math.floor(tx))); f[start] = 0; q.push(start); // Dijkstra on a small grid via buckets would be nicer; relaxation is enough here
   for (let k = 0; k < q.length; k++) { const c = q[k], i = c % w, j = (c / w) | 0; for (const [a, b, d] of [[1, 0, 1], [-1, 0, 1], [0, 1, 1.15], [0, -1, 1], [1, 1, 1.45], [-1, 1, 1.45], [1, -1, 1.45], [-1, -1, 1.45]]) { const I = i + a, J = j + b; if (!free(I, J) || (a && b && (!free(I, j) || !free(i, J)))) continue; let cost = d; if (!free(I, J - 1) || !free(I, J + 1)) cost += 0.15; const n = f[c] + cost, o = J * w + I; if (n < f[o] - 1e-3) { f[o] = n; q.push(o); } } }
   return f;
 }
-const look = (f: Float32Array, w: number, h: number, x: number, y: number) => { let b = 1e6; const i = Math.floor(x), j = Math.floor(y); for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) { const I = i + a, J = j + c; if (I < 0 || J < 0 || I >= w || J >= h) continue; const v = f[J * w + I] + Math.hypot(I + 0.5 - x, J + 0.5 - y); if (v < b) b = v; } return b; };
+export const look = (f: Float32Array, w: number, h: number, x: number, y: number) => { let b = 1e6; const i = Math.floor(x), j = Math.floor(y); for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) { const I = i + a, J = j + c; if (I < 0 || J < 0 || I >= w || J >= h) continue; const v = f[J * w + I] + Math.hypot(I + 0.5 - x, J + 0.5 - y); if (v < b) b = v; } return b; };
 
 export function moves(hold: Leg['hold']): Act[] {
   const out: Act[] = []; const base: Act = { ...hold };
@@ -131,31 +132,31 @@ export function clumsy(lv: LevelDef, seed: number, prefix: Input[][] = [], from 
 }
 
 /** Beats the two smaller bosses with simple rules and human reaction time. */
-export function fightSmall(lv: LevelDef, secs = 150): Result {
+export function fightSmall(lv: LevelDef, secs = 150, solo?: Solo): Result {
   const t0 = Date.now(), s = new Sim(lv), frames: Input[][] = [], e = s.ents[s.boss], d = e.d as Extract<(typeof e)['d'], { t: 'boss' }>, g = lv.ents.find((q) => q.t === 'goal')!; let hurt = 0, last = 0, seen = 0;
   for (let k = 0; k < secs * 60 && !s.done && !s.failed; k++) {
-    const P = s.pl[0], b = s.bodies[e.body], o = noInput(), other = noInput(), dx = b.x - P.cx; if (e.s !== last) { last = e.s; seen = 0; } seen += DT; const st = seen < 0.25 ? -1 : e.s, side = Math.sign(-dx) || 1;
+    const P = s.pl[solo?.active ?? 0], b = s.bodies[e.body], o = noInput(), other = noInput(), dx = b.x - P.cx; if (e.s !== last) { last = e.s; seen = 0; } seen += DT; const st = seen < 0.25 ? -1 : e.s, side = Math.sign(-dx) || 1;
     if (e.dead) for (const [q, i] of [[P, o], [s.pl[1], other]] as const) { i.x = Math.abs(g.x - q.cx) > 1 ? Math.sign(g.x - q.cx) : 0; i.expand = Math.abs(q.vx) < 1 && Math.floor(s.t * 3) % 2 === 0; }
     else if (st === 3 && !e.on) { if (P.cy > b.y + b.hh + 1.5 || (P.inp.heavy && P.vy < -1)) { o.x = Math.abs(dx) > 0.5 ? Math.sign(dx) : 0; o.heavy = Math.abs(dx) < b.hw + 0.3 && P.vy < 1; } else { o.x = Math.sign(dx); o.expand = Math.abs(dx) < b.hw + 2.9 && !(P.inp.expand && P.cnt > 0); } }
     else if (d.kind === 'ice') { o.x = P.cx < d.x0 + 2 ? 1 : P.cx > d.x1 - 1 ? -1 : Math.abs(dx) < 5 ? side : 0; if (st === 1 && Math.abs(dx) < 3.6) o.x = P.cx < 12 ? 1 : P.cx > 28 ? -1 : side; for (const c of s.ents) if (c.d.t === 'cube' && !c.dead && Math.abs(c.x - P.cx) < 2.2 && c.y < P.cy + 1) o.expand = P.cnt > 0; }
     else { if (st <= 1) { o.x = Math.abs(dx) < 6 ? side : 0; o.stick = Math.abs(dx) > 5; if (P.cx < 9) o.x = Math.abs(dx) > 4 ? 0 : -1; } if (e.s === 2 && Math.abs(dx) < 5.6 && Math.sign(dx) === -Math.sign(e.vx)) { o.expand = P.cnt > 0 || P.inp.expand; o.x = -e.vx; } }
-    const hp = P.hp, f = [o, other]; frames.push(f); s.step(f); hurt += Math.max(0, hp - P.hp) / 20;
+    const hp = P.hp, f = solo ? solo.step(s, { ...o, swap: false }) : [o, other]; frames.push(f); s.step(f); hurt += Math.max(0, hp - P.hp) / 20;
   }
   return { ok: s.done, time: frames.length * DT, leg: 0, deaths: s.deaths, hurt, frames, at: `boss has ${e.v} hits left, failed ${s.failed}`, sparks: s.pl[0].sparks + s.pl[1].sparks, records: s.records, ms: Date.now() - t0, legTimes: [], stuckAt: [s.pl[0].cx, s.pl[0].cy] };
 }
 
 /** Fights Frost with simple rules and human reaction time. */
-export function fightBoss(lv: LevelDef, secs = 150): Result {
+export function fightBoss(lv: LevelDef, secs = 150, solo?: Solo): Result {
   const t0 = Date.now(), s = new Sim(lv), frames: Input[][] = [], e = s.ents[s.boss], d = e.d as Extract<(typeof e)['d'], { t: 'boss' }>; let hurt = 0, last = 0, seen = 0;
   for (let k = 0; k < secs * 60 && !s.done && !s.failed; k++) {
-    const P = s.pl[0], b = s.bodies[e.body], o = noInput(), dx = b.x - P.cx; if (e.s !== last) { last = e.s; seen = 0; } seen += DT; const st = seen < 0.25 ? -1 : e.s; // 0.25 s to notice a change
+    const P = s.pl[solo?.active ?? 0], b = s.bodies[e.body], o = noInput(), dx = b.x - P.cx; if (e.s !== last) { last = e.s; seen = 0; } seen += DT; const st = seen < 0.25 ? -1 : e.s; // 0.25 s to notice a change
     const away = P.cx < (d.x0 + d.x1) / 2 ? 1 : -1;
     if (e.dead) o.x = Math.sign(22 - P.cx) * (Math.abs(22 - P.cx) > 1 ? 1 : 0);
     else if (st === 0) { const want = b.x + (e.t > 0.4 ? away * 4.5 : 0); o.x = Math.abs(want - P.cx) > 0.6 ? Math.sign(want - P.cx) : 0; }
     else if (st === 1 || st === 2) { o.x = P.cx < 8 ? 1 : P.cx > 36 ? -1 : -Math.sign(dx) || 1; if (e.s === 2 && b.y - d.floor < 4) o.expand = true; }
     else if (st === 3 && !e.on) { if (P.cy > b.y + 1.5) { o.x = Math.abs(dx) > 0.5 ? Math.sign(dx) : 0; o.heavy = Math.abs(dx) < 1.9 && P.vy < 1; } else { o.x = Math.sign(dx); o.expand = Math.abs(dx) < 4.6 && P.cnt > 0 || !P.inp.expand === false; } }
     else o.x = -Math.sign(dx);
-    const other = noInput(); if (e.dead) { other.x = Math.sign(22 - s.pl[1].cx); } const hp = P.hp; const f = [o, other]; frames.push(f); s.step(f); hurt += Math.max(0, hp - P.hp) / 20;
+    const other = noInput(); if (e.dead) { other.x = Math.sign(22 - s.pl[1].cx); } const hp = P.hp; const f = solo ? solo.step(s, { ...o, swap: false }) : [o, other]; frames.push(f); s.step(f); hurt += Math.max(0, hp - P.hp) / 20;
   }
   return { ok: s.done, time: frames.length * DT, leg: 0, deaths: s.deaths, hurt, frames, at: `boss has ${e.v} fuses left, failed ${s.failed}`, sparks: s.pl[0].sparks + s.pl[1].sparks, records: s.records, ms: Date.now() - t0, legTimes: [], stuckAt: [s.pl[0].cx, s.pl[0].cy] };
 }
