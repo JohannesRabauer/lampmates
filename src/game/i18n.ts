@@ -1,9 +1,24 @@
-/** German is the default. English texts are the keys, so the game code stays readable. */
-export type Lang = 'de' | 'en';
-let lang: Lang = 'de';
+/** English texts are the keys, so the game code stays readable. German is built in, the other languages load when somebody wants them. */
+export type Lang = 'de' | 'en' | 'es' | 'zh' | 'ru' | 'ar';
+type Dict = Record<string, string>;
+export const LANGS: { id: Lang; name: string; rtl?: boolean; load?: () => Promise<Dict> }[] = [
+  { id: 'de', name: 'Deutsch' }, { id: 'en', name: 'English' },
+  { id: 'es', name: 'Español', load: async () => (await import('./lang/es')).default },
+  { id: 'zh', name: '简体中文', load: async () => { await import('@fontsource/zcool-kuaile/400.css'); return (await import('./lang/zh')).default; } },
+  { id: 'ru', name: 'Русский', load: async () => { await Promise.all([import('@fontsource/lobster/cyrillic-400.css'), import('@fontsource/rubik/cyrillic-400.css'), import('@fontsource/rubik/cyrillic-600.css')]); return (await import('./lang/ru')).default; } },
+  { id: 'ar', name: 'العربية', rtl: true, load: async () => { await Promise.all([import('@fontsource/lalezar/arabic-400.css'), import('@fontsource/rubik/arabic-400.css'), import('@fontsource/rubik/arabic-600.css')]); return (await import('./lang/ar')).default; } },
+];
+let lang: Lang = 'en', dict: Dict = {};
 export const getLang = () => lang;
-export function setLang(l: Lang) { lang = l; if (typeof document !== 'undefined') document.documentElement.lang = l; }
-export function t(s: string, ...a: (string | number)[]) { const r = lang === 'de' ? DE[s] ?? s : s; return a.length ? r.replace(/\{(\d)\}/g, (_, i) => String(a[+i])) : r; }
+export const rtl = () => !!LANGS.find((l) => l.id === lang)?.rtl;
+/** The first of the browser's languages that the game speaks, otherwise English. */
+export function browserLang(wanted: readonly string[]): Lang { for (const w of wanted) { const l = LANGS.find((q) => q.id === w.toLowerCase().split('-')[0]); if (l) return l.id; } return 'en'; }
+/** Resolves once the texts are there. Without a connection the current language stays. */
+export async function setLang(id: Lang) {
+  const l = LANGS.find((q) => q.id === id) ?? LANGS[1]; try { dict = l.id === 'de' ? DE : l.load ? await l.load() : {}; } catch { return; }
+  lang = l.id; if (typeof document !== 'undefined') { document.documentElement.lang = id === 'zh' ? 'zh-Hans' : l.id; document.documentElement.dir = l.rtl ? 'rtl' : 'ltr'; }
+}
+export function t(s: string, ...a: (string | number)[]) { const r = dict[s] ?? s; return a.length ? r.replace(/\{(\d)\}/g, (_, i) => String(a[+i])) : r; }
 
 export const DE: Record<string, string> = {
   // menus
@@ -12,7 +27,7 @@ export const DE: Record<string, string> = {
   'Who is playing?': 'Wer spielt mit?', 'Press a button to join': 'Drück eine Taste', Start: 'Los', 'Swap colours': 'Plätze tauschen', Back: 'Zurück',
   'Gamepad: press A. Keyboard: press Space for WASD, or Enter for the arrow keys. Mouse: click a seat.': 'Gamepad: A drücken. Tastatur: Leertaste für WASD oder Enter für die Pfeiltasten. Maus: einen Platz anklicken.',
   'Keyboard: WASD': 'Tastatur: WASD', 'Keyboard: arrows': 'Tastatur: Pfeiltasten', Mouse: 'Maus', Touch: 'Touch', 'Gamepad {0}': 'Gamepad {0}',
-  'Pick a level together': 'Sucht euch ein Level aus', 'Pick a level': 'Such dir ein Level aus', '{0}, records {1}/3': '{0}, Platten {1}/3', ', gold time': ', Goldzeit', 'Not finished yet': 'Noch nicht geschafft', Locked: 'Gesperrt',
+  'Pick a level together': 'Sucht euch ein Level aus', 'Pick a level': 'Such dir ein Level aus', 'Not finished yet': 'Noch nicht geschafft', Locked: 'Gesperrt',
   'Pick an arena, then a rival.': 'Such dir eine Arena aus, dann einen Gegner.', 'Two players': 'Zu zweit', 'Against the house': 'Gegen den Computer',
   Music: 'Musik', Sound: 'Geräusche', 'Full screen': 'Vollbild', 'Leave full screen': 'Vollbild beenden',
   Paused: 'Pause', 'Keep going': 'Weiterspielen', 'Back to last lamp': 'Zurück zur letzten Lampe', 'Restart level': 'Level neu starten', 'Main menu': 'Hauptmenü',
@@ -29,7 +44,7 @@ export const DE: Record<string, string> = {
   Gamepad: 'Gamepad', Keyboard: 'Tastatur', 'Second keyboard player': 'Zweiter an der Tastatur', 'Mouse only': 'Nur Maus',
   Roll: 'Rollen', 'Puff up (jump)': 'Aufplustern (springen)', Stick: 'Kleben', Heavy: 'Schwer', Slick: 'Glatt', 'Fuse or split': 'Fusion (verschmelzen oder trennen)', 'Alone: switch blob': 'Allein: Klecks wechseln', 'Call partner': 'Partner rufen',
   'Left stick': 'Linker Stick', 'Arrow keys': 'Pfeiltasten', 'Ball follows the pointer': 'Klecks folgt dem Zeiger', 'Left thumb': 'Linker Daumen', 'Right button': 'Rechte Taste', 'Left button': 'Linke Taste', 'Wheel down': 'Mausrad runter', 'Wheel up': 'Mausrad hoch', 'Wheel click': 'Mausrad drücken', 'Click the other blob': 'Anderen Klecks anklicken', 'Hold wheel button': 'Mausrad gedrückt halten', 'Hold {0}': '{0} halten', '{0} or {1}': '{0} oder {1}',
-  Puff: 'Hüpfen', Fuse: 'Fusion', Switch: 'Wechsel', Space: 'Leertaste', Enter: 'Enter', Backspace: 'Rücktaste', 'the {0} button': 'Taste {0}',
+  Puff: 'Hüpfen', Fuse: 'Fusion', Switch: 'Wechsel', Space: 'Leertaste', Enter: 'Enter', Backspace: 'Rücktaste', 
   'Puff up right as you land to bounce higher. Hold Stick to climb. When both hold Stick and touch, a wax strand joins you. To fuse, get close and both press Fuse. You stay one ball until somebody presses it again.': 'Plustere dich genau beim Landen auf, dann springst du höher. Halte Kleben, um zu klettern. Wenn beide Kleben halten und sich berühren, verbindet euch ein Wachsfaden. Zum Verschmelzen geht ihr nah zusammen und drückt beide Fusion. Ihr bleibt ein Ball, bis jemand noch einmal drückt.',
   // hints during play
   'Melt together': 'Verschmelzt', 'Get closer': 'Geht näher zusammen', 'Now jump: {expand}, and hold Heavy on the way down: {heavy}': 'Jetzt springen: {expand}, und beim Fallen Schwer halten: {heavy}', 'Now hold Heavy: {heavy}, and roll into the wall': 'Jetzt Schwer halten: {heavy}, und gegen die Wand rollen', 'Now hold Heavy on the plate: {heavy}': 'Jetzt auf der Platte Schwer halten: {heavy}', 'Roll until one of you is on top, then split: {fuse}': 'Rollt, bis einer oben ist, dann trennen: {fuse}', 'press {0}': '{0} drücken', ready: 'bereit',
@@ -61,21 +76,85 @@ export const DE: Record<string, string> = {
   'TWO HEAT SOURCES. PLEASE SWITCH OFF.': 'ZWEI WÄRMEQUELLEN. BITTE ABSCHALTEN.', 'It drops when we are under it. Dodge, get on top, and go heavy on the orange fuse!': 'Er fällt, wenn wir unter ihm sind. Weich aus, spring drauf und mach dich auf der orangen Sicherung schwer!', 'I was only ever told to keep the light on. Nobody said it could be warm.': 'Man hat mir nur gesagt, ich soll das Licht anlassen. Niemand hat gesagt, dass es warm sein darf.',
   // story
   'It is closing time': 'Feierabend',
-  'Behind the bar of Club Afterglow stands a lava lamp. Two blobs of wax live in it. The warm one is Mango. The cool one is Plum.': 'Hinter der Bar im Club Afterglow steht eine Lavalampe. Darin wohnen zwei Kleckse aus Wachs. Der warme heißt Mango. Der kühle heißt Plum.',
-  'Warm wax rises. Cool wax sinks. So whenever Mango floats up, Plum is on the way down. In all these years they have only ever waved.': 'Warmes Wachs steigt. Kühles Wachs sinkt. Immer wenn Mango nach oben schwebt, ist Plum auf dem Weg nach unten. In all den Jahren haben sie sich nur zugewinkt.',
-  'Tonight the club closes for good. One by one the lights go out. Then Frost is rolled in: a floodlight, bright and white and ice cold, hired to watch over an empty building.': 'Heute Nacht schließt der Club für immer. Ein Licht nach dem anderen geht aus. Dann wird Frost hereingerollt: ein Flutlicht, grell, weiß und eiskalt, das ein leeres Haus bewachen soll.',
-  'The bulb under the lamp flickers. Wax without warmth goes hard, and stays that way. But on the roof, the old neon sign still has one hot coil.': 'Die Birne unter der Lampe flackert. Wachs ohne Wärme wird hart und bleibt es auch. Aber oben auf dem Dach glüht im alten Neonschild noch ein letzter Draht.',
-  'Plum leans left. Mango leans left. The lamp tips. CRACK. And for the first time, they touch.': 'Plum lehnt sich nach links. Mango lehnt sich nach links. Die Lampe kippt. KRACH. Und zum ersten Mal berühren sie sich.',
   'Side one: Last orders': 'Seite eins: Letzte Runde', 'The bar is one long shelf, and the way up is a long way round. Stick together.': 'Die Bar ist ein einziges langes Regal, und nach oben führt nur ein weiter Umweg. Haltet zusammen.',
   'Side two: The boiler room': 'Seite zwei: Der Heizungskeller', 'The laundry chute spits them out in the cellar. It is dark, it smells of oil, and something down here is still humming.': 'Der Wäscheschacht spuckt sie im Keller aus. Es ist dunkel, es riecht nach Öl, und irgendetwas hier unten brummt noch.',
   'It is the old boiler. "Two of you?" it wheezes. "I remember when they poured that lamp. One ladle, one pour. Get upstairs, and I will give you all the steam I have left."': 'Es ist der alte Heizkessel. „Zu zweit?“, schnauft er. „Ich weiß noch, wie die Lampe gegossen wurde. Eine Kelle, ein Guss. Seht zu, dass ihr hochkommt. Ich gebe euch allen Dampf, den ich noch habe.“',
   'Side three: The dance floor': 'Seite drei: Die Tanzfläche', 'The boiler keeps its word. Up the shaft they fly, and out onto the dance floor, where the speakers have not noticed that the party is over.': 'Der Kessel hält Wort. Die beiden fliegen den Schacht hinauf und hinaus auf die Tanzfläche. Dort haben die Boxen noch nicht gemerkt, dass die Party vorbei ist.',
   'One ladle, one pour. Plum cannot stop thinking about it. "Were we one blob, once?" Mango has no answer. Frost has: "Two is inefficient."': 'Eine Kelle, ein Guss. Plum muss immer wieder daran denken. „Waren wir mal ein einziger Klecks?“ Mango weiß keine Antwort. Frost schon: „Zwei sind ineffizient.“',
   'Side four: The roof': 'Seite vier: Das Dach', 'The mirrorball saw everything, every night, for years. "One blob, yes," it says. "Then the lamp was switched on, and you came apart to dance."': 'Die Discokugel hat jahrelang jede Nacht alles gesehen. „Ein Klecks, ja“, sagt sie. „Dann ging die Lampe an, und ihr habt euch getrennt, um zu tanzen.“',
-  'Above them is open sky, wind, and a sign that reads AFTERGLOW in dead glass letters. And between them and the sign stands Frost.': 'Über ihnen sind nur Himmel, Wind und ein Schild, auf dem in toten Glasbuchstaben AFTERGLOW steht. Und zwischen ihnen und dem Schild steht Frost.',
-  Afterglow: 'Afterglow', 'Frost sputters, blinks, and goes a soft, embarrassed yellow. "Oh," it says. "So that is warm."': 'Frost stottert, blinzelt und wird ganz verlegen gelb. „Oh“, sagt Frost. „Das ist also warm.“',
-  'The sign needs two colours. Rose gold for the first half, violet for the second. One big blob would only ever light half a word.': 'Das Schild braucht zwei Farben. Roségold für die erste Hälfte, Violett für die zweite. Ein einziger großer Klecks könnte immer nur das halbe Wort erleuchten.',
+  Afterglow: 'Afterglow', 
   'So they stop asking whether they are one or two. Mango pours into AFTER. Plum pours into GLOW. The coil hums, and the whole street turns to look.': 'Also fragen sie nicht länger, ob sie einer oder zwei sind. Mango fließt in AFTER. Plum fließt in GLOW. Der Draht summt, und die ganze Straße dreht sich um.',
   'People come out onto their balconies. Somebody still has a key. Somebody else has a record. By midnight the club is full.': 'Leute treten auf ihre Balkone. Irgendwer hat noch einen Schlüssel. Jemand anders hat eine Platte. Um Mitternacht ist der Club voll.',
-  'There is a new lamp behind the bar now, with a bulb at the top and a bulb at the bottom, so anybody can rise or sink whenever they like. Most nights, they meet in the middle.': 'Hinter der Bar steht jetzt eine neue Lampe, mit einer Birne oben und einer unten. So kann jeder steigen oder sinken, wann er will. Meistens treffen sie sich in der Mitte.',
+  // bosses, record collection, scenes
+  'On the Rocks': 'Auf Eis',
+  'LAST CALL. EVERYTHING GOES ON ICE.': 'LETZTE RUNDE. ALLES KOMMT AUF EIS.',
+  'It gets hot when it spits. Its lid opens: jump on top and go heavy ({heavy})!': 'Wenn sie spuckt, läuft sie heiß. Dann geht der Deckel auf: Spring drauf und mach dich schwer ({heavy})!',
+  'Clean Sweep': 'Kehraus',
+  'PARTY OVER. ALL CRUMBS INTO THE BAG.': 'PARTY VORBEI. ALLE KRÜMEL IN DEN BEUTEL.',
+  'It sucks us in! Hold Stick ({stick}), jump over it, and let it crash. Then heavy ({heavy}) onto its lid!': 'Der saugt uns ein! Halt dich fest ({stick}), spring drüber und lass ihn gegen die Wand fahren. Dann schwer ({heavy}) auf den Deckel!',
+  'Above them is open sky, wind, and a sign that reads AFTERGLOW in dead glass letters. Lumi is up there. And so is Frost.': 'Über ihnen sind nur Himmel, Wind und ein Schild, auf dem in toten Glasbuchstaben AFTERGLOW steht. Dort oben ist Lumi. Und Frost auch.',
+  'Club Afterglow. Every night the floor is full, and behind the bar glows a lava lamp.': 'Club Afterglow. Jede Nacht ist die Tanzfläche voll, und hinter der Bar leuchtet eine Lavalampe.',
+  'Mango and Plum live in it. One floats up while the other sinks, so they have only ever waved. Lumi, the little bulb below, keeps them warm.': 'In ihr wohnen Mango und Plum. Steigt einer der beiden Kleckse auf, sinkt der andere. Deshalb haben sie sich immer nur zugewinkt. Lumi, die kleine Birne darunter, hält sie warm.',
+  'Tonight the club closes for good. The lights go out one by one. Then Frost rolls in: a floodlight, white and ice cold, hired to guard an empty building.': 'Heute Nacht schließt der Club für immer. Ein Licht nach dem anderen geht aus. Dann rollt Frost herein: ein Flutlicht, weiß und eiskalt, das ein leeres Haus bewachen soll.',
+  '"No warm lights after closing time." Frost takes Lumi away. And wax without warmth goes hard, and stays that way.': '„Nach Ladenschluss kein warmes Licht.“ Frost nimmt Lumi mit. Und Wachs ohne Wärme wird hart und bleibt es auch.',
+  'Plum leans left. Mango leans left. The lamp tips. CRACK! And for the first time, they touch.': 'Plum lehnt sich nach links. Mango lehnt sich nach links. Die Lampe kippt. KRACH! Und zum ersten Mal berühren sie sich.',
+  'Lumi is locked up on the roof, right below the dead neon sign. Go and get Lumi back, before you both go cold!': 'Lumi sitzt oben auf dem Dach im Käfig, direkt unter dem erloschenen Neonschild. Holt Lumi zurück, bevor ihr beide kalt werdet!',
+  'Frost sputters, blinks, and goes a soft, embarrassed yellow. The cage falls open. "Oh," says Frost. "So that is warm."': 'Frost stottert, blinzelt und wird ganz verlegen gelb. Der Käfig springt auf. „Oh“, sagt Frost. „Das ist also warm.“',
+  'Lumi looks up at the sign. It needs two colours: rose gold for the first half, violet for the second. One big blob would only ever light half a word.': 'Lumi schaut zum Schild hinauf. Es braucht zwei Farben: Roségold für die erste Hälfte, Violett für die zweite. Ein einziger großer Klecks könnte immer nur das halbe Wort erleuchten.',
+  'There is a new lamp behind the bar now, with Lumi below and a second bulb on top, so anybody can rise or sink whenever they like. Most nights, they meet in the middle.': 'Hinter der Bar steht jetzt eine neue Lampe, mit Lumi unten und einer zweiten Birne oben. So kann jeder steigen oder sinken, wann er will. Meistens treffen sie sich in der Mitte.',
+  'Starry night': 'Sternennacht',
+  'Bunny ears': 'Hasenohren',
+  'Disco helmet': 'Discohelm',
+  'Stars': 'Sterne',
+  'Nothing': 'Nichts',
+  'Moustache': 'Schnurrbart',
+  'Bow tie': 'Fliege',
+  'Extra': 'Extra',
+  'One ladle, one pour': 'Eine Kelle, ein Guss',
+  'Opening night': 'Eröffnungsnacht',
+  'Fifty years of steam': 'Fünfzig Jahre unter Dampf',
+  'The moth choir': 'Der Mottenchor',
+  'Little Frost learns the alphabet': 'Klein Frost lernt das Abc',
+  'A day at the oil': 'Ein Tag am Öl',
+  'The Cold Fronts, live': 'Die Kaltfronten, live',
+  'Everybody say wax': 'Alle sagen Wachs',
+  'Let it glow!': 'Es werde Licht!',
+  'Fine. No ice, then. The chute is behind me.': 'Na gut. Dann eben kein Eis. Der Schacht ist hinter mir.',
+  'Bag full. Nobody ever gets wax out of a carpet anyway.': 'Beutel voll. Wachs kriegt man sowieso nie aus dem Teppich.',
+  'From your record collection: {0}': 'Aus deiner Plattensammlung: {0}',
+  'the picture “{0}”': 'das Bild „{0}“',
+  '{0} in your collection, next prize at {1}': '{0} in deiner Sammlung, nächster Preis bei {1}',
+  '{0} in your collection': '{0} in deiner Sammlung',
+  'Look at the picture': 'Bild ansehen',
+  'Collection: {0}/{1}': 'Plattensammlung: {0}/{1}',
+  'gold time': 'Goldzeit',
+  'records {0}/3': 'Platten {0}/3',
+  'Boss': 'Boss',
+  'How it began': 'Wie es begann',
+  'Story': 'Geschichte',
+  'How it ended': 'Wie es ausging',
+  'Finish the last level': 'Schaff das letzte Level',
+  '{0} records': '{0} Platten',
+  'Record collection': 'Plattensammlung',
+  '{0} of {1} records found.': '{0} von {1} Platten gefunden.',
+  'Next prize at {0}: {1}.': 'Nächster Preis bei {0}: {1}.',
+  'a picture': 'ein Bild',
+  'You have won every prize.': 'Du hast alle Preise.',
+  'Next picture': 'Nächstes Bild',
+  'Find {0} more records for {1}.': 'Noch {0} Platten bis: {1}.',
+  // save games and languages
+  "Language": "Sprache",
+  "Save game": "Spielstand",
+  "Your progress is stored only in this browser. If you clear its data, it is gone. Keep this code or the file in a safe place. Nothing is sent anywhere.": "Dein Fortschritt liegt nur in diesem Browser. Löschst du dessen Daten, ist er weg. Bewahre diesen Code oder die Datei an einem sicheren Ort auf. Es wird nichts verschickt.",
+  "Copy code": "Code kopieren",
+  "Copied!": "Kopiert!",
+  "Save as file": "Als Datei speichern",
+  "Load file": "Datei laden",
+  "Load code": "Code laden",
+  "Paste a code here": "Code hier einfügen",
+  "Done. The best of both save games was kept.": "Fertig. Das Beste aus beiden Spielständen bleibt.",
+  "There is no complete code here. Copy it again, from LM1 to the end.": "Hier steht kein vollständiger Code. Kopier ihn noch einmal ganz, von LM1 bis zum Ende.",
+  "A whole side finished! Back up your save game so it cannot get lost.": "Eine ganze Seite geschafft! Sichere deinen Spielstand, damit er nicht verloren geht.",
+  "Back up save game": "Spielstand sichern",
+  "The code is selected. Copy it now.": "Der Code ist markiert. Kopier ihn jetzt.",
 };

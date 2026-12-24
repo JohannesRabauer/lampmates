@@ -15,11 +15,11 @@ npm run dev
 
 Then open http://localhost:5199. `npm run build` puts a static site into `dist/` that any web server can host.
 
-- **12 levels in 4 chapters**, with a story and a final boss. Each has three hidden records and a gold time.
+- **14 levels in 4 chapters**, with an animated story and three bosses. Each level has three hidden records and a gold time.
 - **Together:** two players on one screen with any mix of gamepads, keyboard and mouse.
 - **Alone:** you steer one blob and switch between them. The other keeps holding on to whatever it was doing.
-- **Looks:** every finished level unlocks a colour, a hat or a pair of eyes, for either blob.
-- **German and English:** German is the default. Switch on the title screen or in the settings.
+- **Looks:** every finished level unlocks a colour, a hat, a pair of eyes or an extra, for either blob. Records unlock more looks and pictures for the wall.
+- **Six languages:** German, English, Spanish, Simplified Chinese, Russian and Arabic. The game starts in the language of your browser. Switch on the title screen or in the settings.
 - **Versus:** four arenas, for two players or against the house.
 
 ## Controls
@@ -45,22 +45,34 @@ Good to know:
 - To fuse, both press Fuse within 4 seconds. The wax pulls you together when you are close. You stay one ball until somebody presses it again.
 - Fused you are heavy enough to break slabs: jump, and one of you holds Heavy while falling. Splitting throws both of you, which is the highest jump in the game.
 
+## Your saved game
+
+Progress is stored only in your browser. The game has no accounts and sends your progress nowhere. If you clear the browser's data, the progress is gone, so keep a copy: **Settings, Save game** gives you a short code to copy and a file to save. The game reminds you after each chapter.
+
+Load the code or the file in any browser to carry on there. Loading never loses anything: for every level the better result of the two is kept.
+
 ## Check
 
 | Command | What it does |
 |---|---|
 | `npm test` | physics, solo control, versus and level tests |
-| `npm run playthrough` | an automatic player finishes all 12 levels using only button presses |
+| `npm run playthrough` | an automatic player finishes all 14 levels using only button presses |
 | `npm run difficulty` | a slow, clumsy player tries every section, to find unfair spots (run `playthrough` first) |
 | `npm run records-check` | searches a way to each hidden record (run `playthrough` first, takes a few minutes) |
 | `npm run versus-check` | CPU against CPU in every arena |
 
 Every push to `main` runs the tests and the playthrough on GitHub, then publishes the game to GitHub Pages (`.github/workflows/ci.yml`).
 
+## Licence
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md). You may use, change and share the game and its code for free, as long as it is not for making money. Pass the licence and its `Required Notice` line on with every copy. For commercial use, ask first.
+
+This is a "source available" licence, not an open source one, because open source licences have to allow commercial use. The fonts are not part of it and keep their own licence, see below.
+
 ## Credits
 
 Inspired by the 2004 game Gish. Lampmates is an independent project, not connected to its makers, and uses none of its code, levels, art or sound.
 
-Fonts: Shrikhand by Jonny Pinhorn and Josefin Sans by the Josefin Sans Project Authors, both under the [SIL Open Font License](public/licenses.txt). Everything else, including graphics, music and sounds, is made in code for this game.
+Fonts: Shrikhand, Josefin Sans, Lobster, Rubik, Lalezar and ZCOOL KuaiLe, all under the SIL Open Font License. Their authors and the licence text are in [public/licenses.txt](public/licenses.txt). Everything else, including graphics, music and sounds, is made in code for this game.
 
 How it is built: [docs/DESIGN.md](docs/DESIGN.md).

@@ -1,6 +1,7 @@
 {
   "name": "lampmates",
   "private": true,
+  "license": "PolyForm-Noncommercial-1.0.0",
   "version": "0.1.0",
   "type": "module",
   "scripts": {
@@ -22,6 +23,10 @@
   },
   "dependencies": {
     "@fontsource/josefin-sans": "^5.3.1",
-    "@fontsource/shrikhand": "^5.3.1"
+    "@fontsource/lalezar": "^5.3.1",
+    "@fontsource/lobster": "^5.3.1",
+    "@fontsource/rubik": "^5.3.1",
+    "@fontsource/shrikhand": "^5.3.1",
+    "@fontsource/zcool-kuaile": "^5.3.1"
   }
 }

@@ -74,6 +74,10 @@ export class Audio {
       case 'windup': this.tone(S, t, 'sawtooth', 90, 480, 0.6, 0.18); break; case 'slam': this.nz(S, t, 0.5, 0.7, 300, 'lowpass'); this.tone(S, t, 'sine', 90, 28, 0.5, 0.7); break;
       case 'bosshit': this.nz(S, t, 0.4, 0.45, 2500, 'highpass'); [45, 57, 69, 81].forEach((n, i) => this.tone(S, t + i * 0.05, 'square', hz(n), hz(n), 0.25, 0.1)); break;
       case 'bossdead': [57, 61, 64, 69, 73, 76, 81].forEach((n, i) => this.tone(S, t + i * 0.13, 'triangle', hz(n), hz(n), 1, 0.2)); this.nz(S, t, 1.2, 0.5, 400, 'lowpass'); break;
+      case 'ignite': [45, 57, 61, 64, 69, 73, 76, 81].forEach((n, i) => this.tone(S, t + i * 0.02, 'triangle', hz(n) * 0.98, hz(n), 1.9, 0.12)); [88, 93, 97, 100].forEach((n, i) => this.tone(S, t + 0.25 + i * 0.09, 'sine', hz(n), hz(n), 0.8, 0.09)); blub(90, 420, 0.5, 0.4); break;
+      case 'thud': this.nz(S, t, 0.16, e.v ? 0.4 : 0.14, 380, 'lowpass'); if (e.v) this.tone(S, t, 'sine', 110, 42, 0.22, 0.5); break;
+      case 'spit': this.nz(S, t, 0.5, 0.35, 3800, 'highpass'); this.tone(S, t, 'sawtooth', 260, 80, 0.35, 0.14); break;
+      case 'crash': this.nz(S, t, 0.45, 0.6, 900, 'lowpass'); this.tone(S, t, 'square', 140, 40, 0.3, 0.2); [74, 79].forEach((n, i) => this.tone(S, t + 0.3 + i * 0.16, 'sine', hz(n), hz(n) * 0.97, 0.3, 0.1)); break;
       case 'point': case 'steal': [72, 76, 79, 84].forEach((n, i) => this.tone(S, t + i * 0.06, 'square', hz(n) * k, hz(n) * k, 0.16, 0.09)); break;
       case 'fail': this.tone(S, t, 'triangle', 300, 60, 1.1, 0.3); break; case 'ui': this.tone(S, t, 'triangle', 520, 700, 0.06, 0.13); break; case 'ok': this.tone(S, t, 'triangle', 600, 1200, 0.1, 0.18); break;
       case 'say': this.tone(S, t, 'triangle', 340 * k, 460 * k, 0.07, 0.1); this.tone(S, t + 0.08, 'triangle', 400 * k, 380 * k, 0.07, 0.1); break;
