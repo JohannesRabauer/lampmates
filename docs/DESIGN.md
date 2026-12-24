@@ -12,7 +12,9 @@ Alone, you play the same levels with the same two blobs. The one you leave keeps
 
 ## Story
 
-Club Afterglow closes for good. Mango (warm) and Plum (cool) have lived in the lamp behind the bar for years and only ever waved in passing, because warm wax rises while cool wax sinks. With the power off they will go hard, so they climb to the last hot coil in the building: the neon sign on the roof. Frost, a cold floodlight, guards it. The text is in `src/game/story.ts`.
+Club Afterglow closes for good. Mango (warm) and Plum (cool) have lived in the lamp behind the bar for years and only ever waved in passing, because warm wax rises while cool wax sinks. Lumi, the little bulb below them, keeps them warm. On closing night Frost, a cold floodlight, takes Lumi away and locks them up on the roof. Without warmth wax goes hard, so Mango and Plum tip the lamp over and go after them.
+
+The text is in `src/game/story.ts`. Each beat names a moving picture from `src/game/scenes.ts`, which is drawn with Canvas2D. The two blobs in it come from the real game renderer (`src/render/studio.ts`), so they look as in play and wear what the player picked.
 
 ## Where things are
 
@@ -21,11 +23,11 @@ src/sim/       physics, rules and levels. No browser code, same input gives the 
 src/sim/levels levels, written as code with a small builder
 src/render/    WebGL2 drawing: wax, light, backgrounds
 src/audio/     music and sounds, all made in code
-src/game/      loop, menus, input, solo control, versus CPU
+src/game/      loop, menus, input, story, languages, saving, solo control, versus CPU
 tools/         automatic players
 ```
 
-There are no image or sound files. Only the two fonts come from outside.
+There are no image or sound files. Only the fonts come from outside.
 
 ## Physics
 
@@ -43,12 +45,25 @@ Every level lists `legs`: the waypoints of the intended route. The automatic pla
 
 It is better than a human at timing, so finishing proves a level is possible, not that it is fair. For that there is the clumsy player, which reacts 0.17 s late and picks a random move about one time in five.
 
+Every level ends at a lamp that both blobs leap into. Three levels have a boss: the cool box (`bar4`), the vacuum cleaner (`dis4`) and Frost (`roof3`). `npx tsx tools/bosses.ts` fights the first two ten times each from different starts.
+
+## Start screen
+
+The start screen is a level without rules. Mango and Plum follow a slow orbit (`src/game/drift.ts`) instead of using the jump, which looked like twitching. The faceless wax around them is only drawn (`Renderer.lampWax`), makes room for the two and for the pointer, and has no physics.
+
 ## Gish
 
 The game is inspired by Gish but copies no code, levels, art, sound or names. The released Gish code is GPLv2, so porting any of it would put this project under the same licence.
 
 ## Texts, looks and dialogs
 
-- English texts are the keys and `src/game/i18n.ts` holds the German ones. A test fails when a text has no German version. `{expand}`, `{heavy}` and so on become the button on the player's own device.
+- English texts are the keys. `src/game/i18n.ts` holds the German ones, `src/game/lang/` the others, which load only when chosen. A test fails when a language lacks a text or a placeholder.
+- To add a language: a file in `src/game/lang/`, a line in `LANGS`, a flag in `src/game/flags.ts`, and a font if Josefin Sans and Shrikhand lack the letters.
+- `{expand}`, `{heavy}` and so on become the button on the player's own device.
+- Hats and extras are drawn by `Renderer` on top of the wax. They tilt with the blob, slide down under a low ceiling, and one pair of headphones goes around the whole fused ball.
 - Colours and their palettes are in `src/render/looks.ts`, what unlocks when is in `src/game/skins.ts`.
 - A dialog that appears during play ignores input for 0.9 seconds and until all buttons were let go (`UI.lock`).
+
+## Saving
+
+`src/game/save.ts` keeps the save in localStorage and nowhere else. The code (`LM1-...`) packs the same data into fewer than 150 characters with a checksum. Levels are stored by their place in `IDS`, so **only ever append to `IDS`**, otherwise old codes load into the wrong levels. Loading merges: the better result per level wins, records are added up.

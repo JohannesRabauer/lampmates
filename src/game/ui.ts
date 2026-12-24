@@ -1,4 +1,4 @@
-type Item = { label: string; sub?: string; go: () => void; off?: boolean; head?: string };
+type Item = { label: string; html?: string; cls?: string; sub?: string; go: () => void; off?: boolean; head?: string };
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** Menu screens, all usable with gamepad, keyboard, mouse and touch. */
@@ -11,10 +11,10 @@ export class UI {
   show(html: string, cls: string, items: Item[], where = '.menu', back: (() => void) | null = null, start = 0, lock = 0) {
     this.lock = lock; this.since = this.quiet = performance.now(); this.root.classList.toggle('wait', lock > 0);
     this.root.innerHTML = `<div class="scr ${cls}">${html}</div>`; this.back = back; this.open = true; const box = this.root.querySelector(where)!;
-    items.forEach((it) => { if (it.head) { const h = document.createElement('h3'); h.textContent = it.head; box.append(h); } const b = document.createElement('button'); b.innerHTML = esc(it.label) + (it.sub ? `<small>${esc(it.sub)}</small>` : ''); b.disabled = !!it.off; b.onclick = () => { if (this.lock) return; this.blip('ok'); it.go(); }; box.append(b); });
+    items.forEach((it) => { if (it.head) { const h = document.createElement('h3'); h.textContent = it.head; box.append(h); } const b = document.createElement('button'); b.className = it.cls ?? ''; b.innerHTML = it.html ?? esc(it.label) + (it.sub ? `<small>${esc(it.sub)}</small>` : ''); if (it.html) b.setAttribute('aria-label', it.label); b.disabled = !!it.off; b.onclick = () => { if (this.lock) return; this.blip('ok'); it.go(); }; box.append(b); });
     const l = this.list(); (l[start] ?? l[0])?.focus({ preventScroll: true }); this.mark();
   }
-  list() { return [...this.root.querySelectorAll<HTMLElement>('button:not(:disabled),input')]; }
+  list() { return [...this.root.querySelectorAll<HTMLElement>('button:not(:disabled),input,textarea:not([readonly])')]; }
   mark() { for (const e of this.list()) e.classList.toggle('foc', e === document.activeElement); }
   move(dx: number, dy: number) {
     if (this.lock) return;

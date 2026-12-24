@@ -1,22 +1,24 @@
 import { Audio } from '../audio/audio';
 import { Renderer, type Cam } from '../render/renderer';
 import type { Look } from '../render/looks';
-import type { LevelDef } from '../sim/level';
+import { bossOf, type LevelDef } from '../sim/level';
 import { DT, FUSE_WAIT, Sim, noInput, type Input } from '../sim/sim';
 import { CAMPAIGN, TITLE, VERSUS } from '../sim/levels';
 import { Bot } from './bot';
 import { InputHub, type Act, type Dev } from './input';
-import { getLang, setLang, t, type Lang } from './i18n';
-import { PIECES, SLOTS, cleanLooks, newAt, nextPiece, pieceName } from './skins';
+import { flag } from './flags';
+import { LANGS, getLang, rtl, setLang, t, type Lang } from './i18n';
+import { fromCode, mergeSave, toCode, writeSave, type Save } from './save';
+import { PIECES, REWARDS, SLOTS, addRecords, cleanLooks, newAt, nextPiece, pieceName } from './skins';
+import { paint } from './scenes';
+import { dress, portrait } from '../render/studio';
+import { drift } from './drift';
 import { findTips, tipNow } from './tips';
 import { Solo } from './solo';
-import { CHAPTERS, ENDING, NAMES, PROLOGUE } from './story';
+import { CHAPTERS, ENDING, NAMES, PICTURES, PROLOGUE, type Beat } from './story';
 import { UI, esc } from './ui';
 
-interface Best { time: number; records: number; sparks: number }
-interface Save { unlocked: number; best: Record<string, Best>; music: number; sound: number; seen: boolean; lang: Lang; looks: [Look, Look] }
 type Mode = 'solo' | 'coop';
-const KEY = 'lampmates.save.1';
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const devName = (d: Dev) => (d === 'kb' ? t('Keyboard: WASD') : d === 'kb2' ? t('Keyboard: arrows') : d === 'mouse' ? t('Mouse') : d === 'touch' ? t('Touch') : t('Gamepad {0}', +d.slice(3) + 1));
 
@@ -26,13 +28,12 @@ export class Game {
   r = new Renderer(this.cv); a = new Audio(); ui = new UI(); inp = new InputHub(this.cv);
   sim = new Sim(TITLE); solo = new Solo(); bot: Bot | null = null; mode: Mode = 'solo'; seats: (Dev | null)[] = [null, null];
   state: 'title' | 'play' | 'pause' | 'over' = 'title'; idx = 0; lv: LevelDef = TITLE; cam: Cam = { x: 9, y: 8, hh: 8 }; time = 0; t = 0; acc = 0; last = 0; slow = 0; fade = 0; failT = 0; doneT = 0;
-  bubs: { el: HTMLElement; who: number; life: number }[] = []; queue: { who: number; text: string }[] = []; save: Save = { unlocked: 0, best: {}, music: 70, sound: 80, seen: false, lang: 'de', looks: [{ c: 0, h: 0, e: 0 }, { c: 0, h: 0, e: 0 }] };
+  bubs: { el: HTMLElement; who: number; life: number }[] = []; queue: { who: number; text: string }[] = []; 
   down = new Set<string>(); tips: ReturnType<typeof findTips> = []; tipEl = document.createElement('div'); tipKey = '';
   playback: Input[][] | null = null; frame = 0; joining: ((d: Dev) => void) | null = null; ft: number[] = []; joinBack = () => {}; auto = 0;
 
-  constructor() {
-    try { Object.assign(this.save, JSON.parse(localStorage.getItem(KEY) ?? '{}')); } catch { /* storage may be blocked */ }
-    setLang(this.save.lang === 'en' ? 'en' : 'de'); this.tipEl.className = 'tip'; this.tipEl.hidden = true; this.hud.after(this.tipEl); this.wear();
+  constructor(public save: Save) {
+    this.tipEl.className = 'tip'; this.tipEl.hidden = true; this.hud.after(this.tipEl); this.wear();
     // everything that is held down right now, for dialogs that must not be clicked away by accident
     addEventListener('keydown', (e) => this.down.add(e.code)); addEventListener('keyup', (e) => this.down.delete(e.code)); addEventListener('pointerdown', () => this.down.add('ptr'), true); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => this.down.delete('ptr'), true); addEventListener('blur', () => this.down.clear());
     this.a.volM = this.save.music / 100; this.a.volS = this.save.sound / 100; this.ui.blip = (k) => this.a.event({ t: k, x: 0, y: 0, p: -1, v: 1 });
@@ -41,11 +42,15 @@ export class Game {
     addEventListener('blur', () => { if (this.state === 'play' && !this.playback) this.pause(t('The game window lost focus.'), 900); });
     this.inp.aim = () => { const P = this.sim.pl[this.mode === 'solo' ? this.solo.active : Math.max(0, this.seats.indexOf('mouse'))]; return this.toScreen(P.cx, P.cy); };
     this.inp.onPartner = (x, y) => { if (this.mode !== 'solo' || this.lv.versus || this.state !== 'play') return false; const P = this.sim.pl[1 - this.solo.active], s = this.toScreen(P.cx, P.cy); return P.alive && !this.sim.fused && Math.hypot(s.x - x, s.y - y) < (innerHeight / (2 * this.cam.hh)) * 0.9; };
-    this.touchUi(); this.load(TITLE); this.titleMenu(); requestAnimationFrame((n) => { this.last = n; this.loop(n); });
+    // on the start screen the pointer pushes the loose wax around
+    addEventListener('pointermove', (e) => { const k = (2 * this.cam.hh) / innerHeight; this.r.poke = this.state === 'title' ? { x: this.cam.x + (e.clientX - innerWidth / 2) * k, y: this.cam.y - (e.clientY - innerHeight / 2) * k } : null; }); document.addEventListener('pointerleave', () => { this.r.poke = null; });
+    this.touchUi(); this.load(TITLE); this.titleMenu(); setTimeout(() => portrait(0, 0, {}), 900); /* gets the story pictures ready, so the first one does not stutter */ requestAnimationFrame((n) => { this.last = n; this.loop(n); });
   }
   /** Puts the chosen looks on the blobs, their heat bars and their scores. */
-  wear() { const l = (this.save.looks = cleanLooks(this.save.looks, this.save.unlocked)); this.r.setLooks(l); this.r.pal.forEach((q, p) => { const c = document.documentElement.style; c.setProperty(`--bar${p}`, q.css); c.setProperty(`--p${p}`, `rgb(${q.main.map((v) => Math.round(Math.min(1, v * 0.75 + 0.25) * 255)).join()})`); }); }
-  store() { try { localStorage.setItem(KEY, JSON.stringify(this.save)); } catch { /* fine without */ } }
+  wear() { const l = (this.save.looks = cleanLooks(this.save.looks, this.save.unlocked, this.recs)); this.r.setLooks(l); dress(l); this.r.pal.forEach((q, p) => { const c = document.documentElement.style; c.setProperty(`--bar${p}`, q.css); c.setProperty(`--p${p}`, `rgb(${q.main.map((v) => Math.round(Math.min(1, v * 0.75 + 0.25) * 255)).join()})`); }); }
+  /** All records found so far, over every level. */
+  get recs() { return CAMPAIGN.reduce((a, l) => a + (this.save.best[l.id]?.records ?? 0), 0); }
+  store() { writeSave(this.save); }
   toScreen(x: number, y: number) { const k = innerHeight / (2 * this.cam.hh); return { x: innerWidth / 2 + (x - this.cam.x) * k, y: innerHeight / 2 - (y - this.cam.y) * k }; }
 
   // ------------------------------------------------------------- loop
@@ -54,7 +59,13 @@ export class Game {
     this.slow = Math.max(0, this.slow - real); const run = this.state === 'play' || this.state === 'title' || this.state === 'over'; if (run) this.acc += real * (this.slow > 0 ? 0.3 : 1);
     let n = 0; while (this.acc >= DT && n++ < 5) { this.acc -= DT; this.tick(); } if (n >= 5) this.acc = 0;
     this.camera(real); this.r.beat = this.a.beat; this.fade = Math.min(1, this.fade + real * 2.4); this.r.resize(innerWidth, innerHeight);
-    this.r.draw(this.sim, this.cam, this.t, run ? real : 0, { fade: this.fade }); this.drawHud(); this.drawTalk(real); this.drawTip(); this.adapt(real);
+    const fc = this.film && this.ui.root.querySelector<HTMLCanvasElement>('canvas.film'); if (fc) { this.film!.t += real; paint(fc, this.film!.s, this.film!.t, Math.max(1, (fc.nextElementSibling as HTMLElement).offsetHeight - 70)); return this.after(real); } this.film = null;
+    this.r.finale = this.lv.versus || !this.sim.done || this.state === 'title' ? 0 : Math.max(0.001, this.doneT); this.r.draw(this.sim, this.cam, this.t, run ? real : 0, { fade: this.fade }); this.after(real);
+  }
+  /** The picture on screen instead of the game, while a story is told. */
+  film: { s: string; t: number } | null = null;
+  after(real: number) {
+    this.drawHud(); this.drawTalk(real); this.drawTip(); this.adapt(real);
   }
   /** Lower the resolution when the device cannot keep up. */
   adapt(dt: number) { if (document.hidden || dt >= 0.1) return; this.ft.push(dt); if (this.ft.length < 90) return; const s = [...this.ft].sort((a, b) => a - b)[45]; this.ft = []; if (s > 0.0215 && this.r.scale > 0.5) { this.r.scale *= 0.82; this.r.steps = Math.max(8, this.r.steps - 4); } }
@@ -62,6 +73,7 @@ export class Game {
   tick() {
     let ins: Input[]; const s = this.sim;
     if (this.state === 'title') ins = this.drift();
+    else if (s.done && !this.lv.versus) ins = [noInput(), noInput()];
     else if (this.playback) { ins = this.playback[this.frame] ?? [noInput(), noInput()]; }
     else if (this.state === 'over') ins = [noInput(), noInput()];
     else if (this.lv.versus) ins = [this.seats[0] && !this.bot ? this.inp.read(this.seats[0]) : this.inp.readAny(), this.bot ? this.bot.think(s) : this.inp.read(this.seats[1]!)];
@@ -71,34 +83,36 @@ export class Game {
     if (this.state === 'play') {
       if (!s.done) this.time += DT;
       if (s.failed) { this.failT += DT; if (this.failT > 1.5) { this.failT = 0; this.fade = 0; s.revive(); this.solo.latch = noInput(); } }
-      if (s.done) { this.doneT += DT; if (this.doneT > 1.7) this.finish(); }
+      if (s.done) {
+        const was = this.doneT, g = this.lv.versus ? undefined : this.lv.ents.find((e) => e.t === 'goal'); this.doneT += DT;
+        if (g && was < 1.35 && this.doneT >= 1.35) { this.event({ t: 'ignite', x: g.x, y: g.y, p: -1, v: 1 }); this.banner(t('Let it glow!')); }
+        if (this.doneT > (g ? 3.5 : 1.7)) this.finish();
+      }
     }
   }
   /** Looks menu: the two float side by side, close up. */
   get posing() { return this.state === 'title' && !!this.ui.root.querySelector('.looks'); }
   posed = false;
-  /** Title screen: the blobs drift in their lamp, warm wax rising and cool wax sinking. */
-  drift(): Input[] { return [0, 1].map((p) => {
-    if (this.posing) { const P = this.sim.pl[p], c = (v: number) => Math.max(-0.7, Math.min(0.7, v)); return { ...noInput(), x: c((p ? 10.3 : 7.7) - P.cx - P.vx * 0.3), y: c((8 + Math.sin(this.t * 1.3 + p * 2) * 0.25 - P.cy - P.vy * 0.3) * 1.5) }; }
-    const u = this.t * 0.27 + p * Math.PI; return { ...noInput(), x: Math.sin(this.t * 0.6 + p * 2) * 0.22, y: Math.sin(u) * 0.55 - 0.2, expand: Math.sin(u * 3 + p) > 0.995 }; }); }
+  /** Title screen: the two float slowly around each other. No jumps here: a kick would throw them about. */
+  drift(): Input[] { return drift(this.sim, this.t, this.posing); }
 
   event(e: import('../sim/sim').Ev) {
     if (this.state === 'title' && e.t !== 'swim') { if (e.t === 'land') return; } this.r.event(e); if (this.state !== 'title') this.a.event(e);
     if (e.t === 'say') this.queue.push({ who: e.p, text: this.fill(t(e.s!)) }); if (e.t === 'bosshit' || e.t === 'bossdead') this.slow = e.t === 'bossdead' ? 1.2 : 0.35;
-    if (e.t === 'bossdead') this.queue.push({ who: 2, text: t('I was only ever told to keep the light on. Nobody said it could be warm.') });
-    if (['hurt', 'split', 'slam', 'cold', 'boing', 'bosshit'].includes(e.t)) this.inp.rumble(this.mode === 'coop' && e.p >= 0 ? this.seats[e.p] : null, e.t === 'boing' ? 0.3 : 0.75, 160);
+    if (e.t === 'bossdead') { const d = this.sim.ents[this.sim.boss].d, k = d.t === 'boss' ? d.kind : undefined; this.queue.push({ who: 2, text: k === 'ice' ? t('Fine. No ice, then. The chute is behind me.') : k === 'vac' ? t('Bag full. Nobody ever gets wax out of a carpet anyway.') : t('I was only ever told to keep the light on. Nobody said it could be warm.') }); }
+    if (['hurt', 'split', 'slam', 'cold', 'boing', 'bosshit', 'thud', 'crash', 'ignite'].includes(e.t)) this.inp.rumble(this.mode === 'coop' && e.p >= 0 ? this.seats[e.p] : null, e.t === 'boing' ? 0.3 : 0.75, 160);
   }
 
   camera(dt: number) {
     const s = this.sim, lv = this.lv, asp = innerWidth / innerHeight; let x: number, y: number, hh: number; const base = Math.max(7.2, 9.4 / asp), P = s.pl;
-    if (this.state === 'title') { hh = asp > 1.1 ? 11 : 15; x = asp > 1.1 ? 9 - hh * asp * 0.46 : 9; y = asp > 1.1 ? 8 : 5; if (this.posing) { hh = asp > 1.1 ? 3.6 : 5.2; x = asp > 1.1 ? 9 - hh * asp * 0.36 : 9; y = asp > 1.1 ? 8 : 5.4; } }
+    if (this.state === 'title') { const side = rtl() ? -1 : 1; hh = asp > 1.1 ? 11 : 15; x = asp > 1.1 ? 9 - side * hh * asp * 0.46 : 9; y = asp > 1.1 ? 8 : 5; if (this.posing) { hh = asp > 1.1 ? 3.6 : 5.2; x = asp > 1.1 ? 9 - side * hh * asp * 0.36 : 9; y = asp > 1.1 ? 8 : 5.4; } }
     else if (lv.versus) { hh = Math.max(lv.h / 2, lv.w / 2 / asp); x = lv.w / 2; y = lv.h / 2; }
     else {
       const act = this.mode === 'solo' && !this.playback ? [P[this.solo.active]] : P.filter((p) => p.alive); const A = act.length ? act : P;
       let x0 = Math.min(...A.map((p) => p.cx)), x1 = Math.max(...A.map((p) => p.cx)), y0 = Math.min(...A.map((p) => p.cy)), y1 = Math.max(...A.map((p) => p.cy));
       if (this.mode === 'solo' && !this.playback) { const o = P[1 - this.solo.active]; if (o.alive && Math.hypot(o.cx - x0, o.cy - y0) < 11) { x0 = Math.min(x0, o.cx * 0.6 + x0 * 0.4); x1 = Math.max(x1, o.cx * 0.6 + x1 * 0.4); y0 = Math.min(y0, o.cy * 0.6 + y0 * 0.4); y1 = Math.max(y1, o.cy * 0.6 + y1 * 0.4); } }
-      const vx = A.reduce((a, p) => a + p.vx, 0) / A.length; hh = Math.min(15, Math.max(base, (x1 - x0) / 2 / asp + 3.6, (y1 - y0) / 2 + 4.2)); const boss = s.boss >= 0 && !s.ents[s.boss].dead; if (boss) hh = Math.max(hh, 8.6);
-      x = (x0 + x1) / 2 + Math.max(-2.4, Math.min(2.4, vx * 0.42)); y = (y0 + y1) / 2 + 1.1; const hw = hh * asp; x = lv.w > 2 * hw ? Math.max(hw, Math.min(lv.w - hw, x)) : lv.w / 2; y = Math.max(hh - 0.6, y);
+      const vx = A.reduce((a, p) => a + p.vx, 0) / A.length; hh = Math.min(15, Math.max(base, (x1 - x0) / 2 / asp + 3.6, (y1 - y0) / 2 + 4.2)); const boss = s.boss >= 0 && !s.ents[s.boss].dead; if (boss) hh = Math.max(hh, 8.6); const g = s.done ? lv.ents.find((e) => e.t === 'goal') : undefined; if (g) { x0 = x1 = g.x; y0 = y1 = g.y + 1.9; hh = Math.max(5.4, 6 / Math.max(asp, 0.8)); }
+      x = (x0 + x1) / 2 + (g ? 0 : Math.max(-2.4, Math.min(2.4, vx * 0.42))); y = (y0 + y1) / 2 + 1.1; const hw = hh * asp; x = lv.w > 2 * hw ? Math.max(hw, Math.min(lv.w - hw, x)) : lv.w / 2; y = Math.max(hh - 0.6, y);
     }
     if (this.posing) this.posed = true; else if (Math.abs(this.cam.hh - hh) < 0.1 || this.state !== 'title') this.posed = false;
     const c = this.cam, k = this.state === 'title' && !this.posing && !this.posed ? 1 : 1 - Math.exp(-dt * 5.5); c.x += (x - c.x) * k; c.y += (y - c.y) * k; c.hh += (hh - c.hh) * (1 - Math.exp(-dt * 2.6));
@@ -115,9 +129,10 @@ export class Game {
     this.idx = i; this.bot = null; const ch = CHAPTERS.find((c) => c.at === i), go = () => { const lv = CAMPAIGN[i]; this.begin(lv); this.banner(t(lv.name)); };
     if (i === 0 && !this.save.seen) this.cards('It is closing time', PROLOGUE, () => { this.save.seen = true; this.store(); this.startLevel(0); }); else if (ch) this.cards(ch.title, ch.text, go); else go();
   }
-  cards(title: string, text: string[], done: () => void, i = 0) {
-    if (this.state !== 'title') { this.state = 'title'; this.load(TITLE); } this.inp.playing = false;
-    this.ui.show(`<div class="panel story"><h2>${esc(t(title))}</h2><p>${esc(t(text[i]))}</p><div class="row"></div></div>`, 'mid dim', [{ label: i + 1 < text.length ? t('Go on') : t("Let's go"), go: () => (i + 1 < text.length ? this.cards(title, text, done, i + 1) : done()) }, ...(text.length > 1 ? [{ label: t('Skip story'), go: done }] : [])], '.row', done);
+  /** Tells a story: a moving picture per beat, with the words below. */
+  cards(title: string, beats: Beat[], done: () => void, i = 0) {
+    if (this.state !== 'title') { this.state = 'title'; this.load(TITLE); } this.inp.playing = false; const b = beats[i]; if (this.film?.s !== b.s) this.film = { s: b.s, t: 0 };
+    this.ui.show(`<canvas class="film"></canvas><div class="tale"><h2>${esc(t(title))}</h2><p>${esc(t(b.text))}</p><div class="foot"><div class="row"></div><div class="dots">${beats.length > 1 ? beats.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('') : ''}</div></div></div>`, 'cinema', [{ label: i + 1 < beats.length ? t('Go on') : t("Let's go"), go: () => (i + 1 < beats.length ? this.cards(title, beats, done, i + 1) : done()) }, ...(beats.length > 1 ? [{ label: t('Skip story'), go: done }] : [])], '.row', done);
   }
   bannerEl: HTMLElement | null = null; banner(s: string) { this.bannerEl?.remove(); const e = document.createElement('div'); e.className = 'big'; e.textContent = s; this.bannerEl = e; setTimeout(() => e.remove(), 2200); this.hudKey = ''; }
 
@@ -128,11 +143,13 @@ export class Game {
       this.ui.show(`<div class="panel"><h2>${who}</h2><p>${NAMES[0]} ${a}, ${NAMES[1]} ${b}</p><div class="row"></div></div>`, 'mid dim', [{ label: t('Rematch'), go: () => this.begin(lv) }, { label: t('Other arena'), go: () => this.versusMenu() }, { label: t('Main menu'), go: () => this.toTitle() }], '.row', () => this.toTitle(), 0, 900); return;
     }
     const all = lv.ents.filter((e) => e.t === 'spark').length, got = s.pl[0].sparks + s.pl[1].sparks - s.records, old = this.save.best[lv.id], nb = !old || this.time < old.time;
-    this.save.best[lv.id] = { time: Math.min(old?.time ?? 1e9, this.time), records: Math.max(old?.records ?? 0, s.records), sparks: Math.max(old?.sparks ?? 0, got) }; const fresh = this.idx + 1 > this.save.unlocked ? newAt(this.idx + 1) : []; this.save.unlocked = Math.max(this.save.unlocked, this.idx + 1); this.store();
-    const end = this.idx + 1 >= CAMPAIGN.length;
+    const had = this.recs, add = addRecords(old, s.mask); this.save.best[lv.id] = { time: Math.min(old?.time ?? 1e9, this.time), ...add, sparks: Math.max(old?.sparks ?? 0, got) }; const now = this.recs, prize = REWARDS.filter((q) => q.rec > had && q.rec <= now), nxt = REWARDS.find((q) => q.rec > now); const first = this.idx + 1 > this.save.unlocked, fresh = first ? newAt(this.idx + 1) : []; this.save.unlocked = Math.max(this.save.unlocked, this.idx + 1); this.store();
+    const end = this.idx + 1 >= CAMPAIGN.length, side = first && (end || CHAPTERS.some((c) => c.at === this.idx + 1));
+    const slotted = (n: string, sl: keyof Look) => `${t(n)} (${t(SLOTS.find((x) => x[0] === sl)![1])})`, news = fresh.map((q) => slotted(q.name, q.slot)).join(', ');
     const row = (h: string, d: string) => `<tr><th>${t(h)}</th><td>${d}</td></tr>`;
-    this.ui.show(`<div class="panel"><h2>${esc(t('{0}: done', t(lv.name)))}</h2>${fresh.length ? `<p class="new">${esc(t('New look unlocked: {0}', fresh.map((q) => `${t(q.name)} (${t(SLOTS.find((x) => x[0] === q.slot)![1])})`).join(', ')))}</p>` : ''}<div class="scrollx"><table>${row('Time', t('{0}{1} (gold: {2}{3})', fmt(this.time), nb ? t(', your best') : '', fmt(lv.par), this.time <= lv.par ? t(', earned') : ''))}${row('Sparks', t('{0} of {1}', got, all))}${row('Records', t('{0} of {1}', s.records, 3))}${row('Went cold', t(s.deaths === 1 ? '{0} time' : '{0} times', s.deaths))}</table></div><div class="row"></div></div>`, 'mid dim',
-      [{ label: end ? t('See the ending') : t('Next level'), go: () => (end ? this.cards('Afterglow', ENDING, () => this.toTitle()) : this.startLevel(this.idx + 1)) }, ...(fresh.length ? [{ label: t('Try it on'), go: () => { this.toTitle(); this.looksMenu(); } }] : []), { label: t('Play again'), go: () => { this.begin(lv); } }, { label: t('Main menu'), go: () => this.toTitle() }], '.row', () => this.toTitle(), 0, 900);
+    const show = () => this.ui.show(`<div class="panel"><h2>${esc(t('{0}: done', t(lv.name)))}</h2>${news ? `<p class="new">${esc(t('New look unlocked: {0}', news))}</p>` : ''}${prize.length ? `<p class="new rec">${esc(t('From your record collection: {0}', prize.map((q) => (q.slot ? slotted(q.name, q.slot) : t('the picture “{0}”', t(q.name)))).join(', ')))}</p>` : ''}<div class="scrollx"><table>${row('Time', t('{0}{1} (gold: {2}{3})', fmt(this.time), nb ? t(', your best') : '', fmt(lv.par), this.time <= lv.par ? t(', earned') : ''))}${row('Sparks', t('{0} of {1}', got, all))}${row('Records', `${t('{0} of {1}', add.records, 3)}. ${esc(nxt ? t('{0} in your collection, next prize at {1}', now, nxt.rec) : t('{0} in your collection', now))}`)}${row('Went cold', t(s.deaths === 1 ? '{0} time' : '{0} times', s.deaths))}</table></div>${side ? `<p class="new" style="margin:14px 0 0">${esc(t('A whole side finished! Back up your save game so it cannot get lost.'))}</p>` : ''}<div class="row"></div></div>`, 'mid dim',
+      [{ label: end ? t('See the ending') : t('Next level'), go: () => (end ? this.cards('Afterglow', ENDING, () => this.toTitle()) : this.startLevel(this.idx + 1)) }, ...(fresh.length || prize.some((q) => q.slot) ? [{ label: t('Try it on'), go: () => { this.toTitle(); this.looksMenu(); } }] : []), ...(prize.some((q) => q.s) ? [{ label: t('Look at the picture'), go: () => { this.toTitle(); this.wall(); } }] : []), ...(side ? [{ label: t('Back up save game'), go: () => this.backup(show) }] : []), { label: t('Play again'), go: () => { this.begin(lv); } }, { label: t('Main menu'), go: () => this.toTitle() }], '.row', () => this.toTitle(), 0, 900);
+    show();
   }
   pause(msg = '', lock = 250) {
     if (this.state !== 'play') return; this.state = 'pause'; this.inp.playing = false; this.a.muffle(true); this.inp.keys.clear();
@@ -144,25 +161,41 @@ export class Game {
   // ------------------------------------------------------------- menus
   titleMenu(start = 0) {
     this.joining = null; const u = Math.min(this.save.unlocked, CAMPAIGN.length - 1);
-    this.ui.show(`<h1>Lampmates</h1><p>${t('Two blobs of lava lamp wax. One cold night. Stick together.')}</p><div class="menu"></div>`, 'title', [{ label: this.save.unlocked ? t('Continue: {0}', t(CAMPAIGN[u].name)) : t('Play alone'), go: () => { this.mode = 'solo'; this.startLevel(u); } }, { label: t('Play together'), go: () => this.join(t('Who is playing?'), () => { this.mode = 'coop'; this.levelMenu(); }) }, { label: t('Versus'), go: () => this.versusMenu() }, { label: t('Levels'), go: () => { this.mode = 'solo'; this.levelMenu(); } }, { label: t('Looks'), go: () => this.looksMenu() }, { label: t('Controls'), go: () => this.help(() => this.titleMenu(5)) }, { label: t('Settings'), go: () => this.settings(() => this.titleMenu(6)) }, { label: getLang() === 'de' ? 'English' : 'Deutsch', go: () => { this.language(); this.titleMenu(7); } }], '.menu', null, start);
+    this.ui.show(`<h1>Lampmates</h1><p class="sub">${t('Two blobs of lava lamp wax. One cold night. Stick together.')}</p><div class="menu"></div>`, 'title', [{ label: this.save.unlocked ? t('Continue: {0}', t(CAMPAIGN[u].name)) : t('Play alone'), go: () => { this.mode = 'solo'; this.startLevel(u); } }, { label: t('Play together'), go: () => this.join(t('Who is playing?'), () => { this.mode = 'coop'; this.levelMenu(); }) }, { label: t('Versus'), go: () => this.versusMenu() }, { label: t('Levels'), go: () => { this.mode = 'solo'; this.levelMenu(); } }, { label: t('Looks'), go: () => this.looksMenu() }, { label: t('Collection: {0}/{1}', this.recs, CAMPAIGN.length * 3), go: () => this.wall() }, { label: t('Controls'), go: () => this.help(() => this.titleMenu(6)) }, { label: t('Settings'), go: () => this.settings(() => this.titleMenu(7)) }, { ...this.langItem(), go: () => this.languageMenu(() => this.titleMenu(8)) }], '.menu', null, start);
   }
   join(head: string, done: () => void) {
     this.seats = [null, null]; let ready = 0;
     const draw = () => {
-      const seat = (p: number) => `<div class="seat p${p} ${this.seats[p] ? 'in' : ''}"><b>${NAMES[p]}</b>${this.seats[p] ? esc(devName(this.seats[p]!)) : t('Press a button to join')}</div>`; const full = !!(this.seats[0] && this.seats[1]);
+      const seat = (p: number) => `<div class="seat p${p} ${this.seats[p] ? 'in' : ''}"><span class="wax"><i></i><i></i></span><b>${NAMES[p]}</b>${this.seats[p] ? esc(devName(this.seats[p]!)) : t('Press a button to join')}</div>`; const full = !!(this.seats[0] && this.seats[1]);
       this.ui.show(`<div class="panel"><h2>${esc(head)}</h2><div class="seats">${seat(0)}${seat(1)}</div><p>${t('Gamepad: press A. Keyboard: press Space for WASD, or Enter for the arrow keys. Mouse: click a seat.')}</p><div class="row"></div></div>`, 'mid dim', [{ label: t('Start'), go: () => { this.joining = null; done(); }, off: !full }, { label: t('Swap colours'), go: () => { this.seats.reverse(); draw(); }, off: !full }, { label: t('Back'), go: () => this.titleMenu(1) }], '.row', () => this.titleMenu(1));
       this.ui.root.querySelectorAll<HTMLElement>('.seat').forEach((e) => (e.onpointerdown = () => take('mouse'))); if (full && !ready) ready = performance.now();
     };
     const take = (d: Dev) => { if (this.seats.includes(d)) { if (this.seats[0] && this.seats[1] && performance.now() - ready > 250) this.ui.press(); return; } const p = this.seats[0] ? 1 : 0; if (this.seats[p]) return; this.seats[p] = d; this.a.event({ t: 'pop', x: 0, y: 0, p, v: 1 }); draw(); }; this.joining = take; draw();
   }
+  /** Every level is a record in the rack, the colour of its label tells the side. */
   levelMenu() {
-    const it = CAMPAIGN.map((l, i) => { const b = this.save.best[l.id]; return { label: `${i + 1}. ${t(l.name)}`, sub: b ? t('{0}, records {1}/3', fmt(b.time), b.records) + (b.time <= l.par ? t(', gold time') : '') : i <= this.save.unlocked ? t('Not finished yet') : t('Locked'), off: i > this.save.unlocked, head: t(CHAPTERS.find((c) => c.at === i)?.title ?? ''), go: () => this.startLevel(i) }; });
-    this.ui.show(`<div class="panel" style="width:min(1000px,100%)"><h2>${this.mode === 'coop' ? t('Pick a level together') : t('Pick a level')}</h2><div class="grid"></div><div class="row"></div></div>`, 'mid dim', it, '.grid', () => this.titleMenu(), Math.min(this.save.unlocked, CAMPAIGN.length - 1)); this.addBack(() => this.titleMenu());
+    const it = CAMPAIGN.map((l, i) => {
+      const b = this.save.best[l.id], off = i > this.save.unlocked, ch = CHAPTERS.findIndex((c) => c.at === i), side = CHAPTERS.filter((c) => c.at <= i).length - 1, boss = l.ents.some((e) => e.t === 'boss'), sub = b ? fmt(b.time) + (b.time <= l.par ? ` ${t('gold time')}` : '') : off ? t('Locked') : t('Not finished yet');
+      return { label: `${i + 1}. ${t(l.name)}, ${sub}, ${t('records {0}/3', b?.records ?? 0)}`, cls: `lp s${side}${b && b.time <= l.par ? ' gold' : ''}`, html: `<span class="vin"><b>${i + 1}</b></span><span class="nm">${esc(t(l.name))}${boss ? `<em>${t('Boss')}</em>` : ''}</span><small>${esc(sub)}</small><span class="recs">${[0, 1, 2].map((k) => `<i class="${k < (b?.records ?? 0) ? 'on' : ''}"></i>`).join('')}</span>`, off, head: ch >= 0 ? t(CHAPTERS[ch].title) : '', go: () => this.startLevel(i) };
+    });
+    this.ui.show(`<div class="panel wide"><h2>${this.mode === 'coop' ? t('Pick a level together') : t('Pick a level')}</h2><div class="grid rack"></div><div class="row"></div></div>`, 'mid dim', it, '.grid', () => this.titleMenu(), Math.min(this.save.unlocked, CAMPAIGN.length - 1)); this.addBack(() => this.titleMenu());
+  }
+  /** The record collection and what it has brought so far: looks, and pictures to hang on the wall. */
+  wall(start = 0) {
+    const n = this.recs, all = CAMPAIGN.length * 3, nx = REWARDS.find((q) => q.rec > n), back = () => this.titleMenu(5), end = this.save.unlocked >= CAMPAIGN.length, story = (title: string, beats: Beat[], k: number) => () => this.cards(title, beats, () => this.wall(k));
+    const frame = (s: string, name: string, open: boolean, note: string) => `<canvas class="pic" data-s="${open ? s : ''}" width="320" height="180"></canvas><span class="nm">${esc(name)}</span><small>${esc(note)}</small>`;
+    const it = [{ s: 'tip', name: t('How it began'), ok: true, note: t('Story'), go: story('It is closing time', PROLOGUE, 0) }, { s: 'home', name: t('How it ended'), ok: end, note: end ? t('Story') : t('Finish the last level'), go: story('Afterglow', ENDING, 1) }, ...PICTURES.map((p, k) => ({ s: p.s, name: t(p.name), ok: n >= p.rec, note: t('{0} records', p.rec), go: () => this.picture(k) }))].map((p) => ({ label: `${p.ok ? p.name : t('Locked')}, ${p.note}`, cls: 'frame', html: frame(p.s, p.ok ? p.name : '?', p.ok, p.note), off: !p.ok, go: p.go }));
+    this.ui.show(`<div class="panel wide"><h2>${t('Record collection')}</h2><p>${esc(t('{0} of {1} records found.', n, all))} ${esc(nx ? t('Next prize at {0}: {1}.', nx.rec, nx.slot ? t(nx.name) : t('a picture')) : t('You have won every prize.'))}</p><div class="track" dir="ltr"><b style="width:${(100 * n) / all}%"></b>${REWARDS.map((q) => `<i class="${q.rec <= n ? 'on' : ''} ${q.slot ? '' : 'pc'}" style="left:${(100 * q.rec) / all}%"></i>`).join('')}</div><p class="chips">${REWARDS.filter((q) => q.slot).map((q) => `<span class="${q.rec <= n ? 'on' : ''}">${q.rec}: ${esc(t(q.name))}</span>`).join('')}</p><div class="grid wall"></div><div class="row"></div></div>`, 'mid dim', it, '.grid', back, start); this.addBack(back);
+    this.ui.root.querySelectorAll<HTMLCanvasElement>('canvas.pic').forEach((c) => { if (c.dataset.s) paint(c, c.dataset.s, 5); });
+  }
+  picture(k: number) {
+    const p = PICTURES[k], n = this.recs, open = PICTURES.map((_, i) => i).filter((i) => n >= PICTURES[i].rec), back = () => this.wall(k + 2); this.film = { s: p.s, t: 0 };
+    this.ui.show(`<canvas class="film"></canvas><div class="tale"><h2>${esc(t(p.name))}</h2><div class="foot"><div class="row"></div></div></div>`, 'cinema', [{ label: t('Back'), go: back }, ...(open.length > 1 ? [{ label: t('Next picture'), go: () => this.picture(open[(open.indexOf(k) + 1) % open.length]) }] : [])], '.row', back);
   }
   addBack(go: () => void) { const b = document.createElement('button'); b.textContent = t('Back'); b.onclick = () => { this.a.event({ t: 'ok', x: 0, y: 0, p: -1, v: 1 }); go(); }; this.ui.root.querySelector('.row')!.append(b); }
   versusMenu() {
     if (this.state !== 'title') { this.state = 'title'; this.load(TITLE); } this.inp.playing = false;
-    this.ui.show(`<div class="panel"><h2>${t('Versus')}</h2><p>${t('Pick an arena, then a rival.')}</p><div class="grid"></div><div class="row"></div></div>`, 'mid dim', VERSUS.map((v) => ({ label: t(v.def.name), sub: t(v.how), go: () => this.rival(v.def) })), '.grid', () => this.titleMenu(2)); this.addBack(() => this.titleMenu(2));
+    this.ui.show(`<div class="panel"><h2>${t('Versus')}</h2><p>${t('Pick an arena, then a rival.')}</p><div class="grid"></div><div class="row"></div></div>`, 'mid dim', VERSUS.map((v, k) => ({ cls: `gig g${k}`, label: t(v.def.name), sub: t(v.how), go: () => this.rival(v.def) })), '.grid', () => this.titleMenu(2)); this.addBack(() => this.titleMenu(2));
   }
   rival(lv: LevelDef) {
     const go = () => { this.begin(lv); this.banner(t(lv.name)); };
@@ -171,20 +204,35 @@ export class Game {
   help(back: () => void) {
     const L = (d: Dev, a: Act) => this.word(this.inp.label(d, a)), or = (a: string, b: string) => t('{0} or {1}', a, b), hold = (a: string) => t('Hold {0}', a), acts: [string, Act][] = [['Puff up (jump)', 'expand'], ['Stick', 'stick'], ['Heavy', 'heavy'], ['Slick', 'slick'], ['Fuse or split', 'fuse'], ['Alone: switch blob', 'swap']], pad: Record<string, string> = { expand: 'A', stick: or('X', 'RT'), heavy: or('B', 'LT'), slick: 'Y', fuse: 'RB', swap: 'LB' };
     const R = [['Roll', t('Left stick'), 'W A S D', t('Arrow keys'), t('Ball follows the pointer'), t('Left thumb')], ...acts.map(([n, a]) => [n, pad[a], L('kb', a), L('kb2', a), L('mouse', a), L('touch', a)]), ['Call partner', hold('LB'), hold(L('kb', 'swap')), hold(L('kb2', 'swap')), t('Hold wheel button'), hold(L('touch', 'swap'))]];
-    this.ui.show(`<div class="panel" style="width:min(1080px,100%)"><h2>${t('Controls')}</h2><div class="scrollx"><table class="keys"><tr><th></th>${['Gamepad', 'Keyboard', 'Second keyboard player', 'Mouse only', 'Touch'].map((h) => `<th>${t(h)}</th>`).join('')}</tr>${R.map((r) => `<tr><th>${t(r[0])}</th>${r.slice(1).map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></div><p style="margin-top:14px">${t('Puff up right as you land to bounce higher. Hold Stick to climb. When both hold Stick and touch, a wax strand joins you. To fuse, get close and both press Fuse. You stay one ball until somebody presses it again.')}</p><div class="row"></div></div>`, 'mid dim', [{ label: t('Back'), go: back }], '.row', back);
+    this.ui.show(`<div class="panel wide"><h2>${t('Controls')}</h2><div class="scrollx"><table class="keys"><tr><th></th>${['Gamepad', 'Keyboard', 'Second keyboard player', 'Mouse only', 'Touch'].map((h) => `<th>${t(h)}</th>`).join('')}</tr>${R.map((r) => `<tr><th>${t(r[0])}</th>${r.slice(1).map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></div><p style="margin-top:14px">${t('Puff up right as you land to bounce higher. Hold Stick to climb. When both hold Stick and touch, a wax strand joins you. To fuse, get close and both press Fuse. You stay one ball until somebody presses it again.')}</p><div class="row"></div></div>`, 'mid dim', [{ label: t('Back'), go: back }], '.row', back);
   }
-  language() { this.save.lang = getLang() === 'de' ? 'en' : 'de'; setLang(this.save.lang); this.store(); this.hudKey = this.tipKey = ''; this.touchEl.querySelectorAll<HTMLElement>('[data-l]').forEach((b) => (b.textContent = t(b.dataset.l!))); }
+  langItem() { const l = LANGS.find((q) => q.id === getLang())!; return { label: `${t('Language')}: ${l.name}`, cls: 'lang', html: `${flag(l.id)}<span>${l.name}</span>` }; }
+  languageMenu(back: () => void) {
+    this.ui.show(`<div class="panel"><h2>${t('Language')}</h2><div class="grid langs"></div><div class="row"></div></div>`, 'mid dim', LANGS.map((l) => ({ label: l.name, cls: 'lang', html: `${flag(l.id)}<span lang="${l.id}">${l.name}</span>`, go: () => void this.language(l.id).then(back) })), '.grid', back, LANGS.findIndex((l) => l.id === getLang())); this.addBack(back);
+  }
+  async language(l: Lang) { await setLang(l); this.save.lang = getLang(); this.save.picked = true; this.store(); this.hudKey = this.tipKey = ''; this.touchEl.querySelectorAll<HTMLElement>('[data-l]').forEach((b) => (b.textContent = t(b.dataset.l!))); }
+  /** The save game as a code or file to take along. Nothing leaves the device by itself. */
+  backup(back: () => void, note = '') {
+    const code = toCode(this.save), q = <E extends HTMLElement>(s: string) => this.ui.root.querySelector<E>(s)!, say = (m: string) => { const e = q('.note'); e.textContent = m; e.hidden = !m; };
+    const load = (text: string) => { const s = fromCode(text); if (!s) return say(t('There is no complete code here. Copy it again, from LM1 to the end.')); this.save = mergeSave(this.save, s); this.wear(); this.store(); this.backup(back, t('Done. The best of both save games was kept.')); };
+    const copy = async () => { void navigator.storage?.persist?.().catch(() => {}); try { await navigator.clipboard.writeText(code); say(t('Copied!')); } catch { const e = q<HTMLTextAreaElement>('#own'); e.focus(); e.select(); say(t('The code is selected. Copy it now.')); } };
+    const file = () => { const a = document.createElement('a'), u = URL.createObjectURL(new Blob([`Lampmates\n${code}\n`], { type: 'text/plain' })); a.href = u; a.download = 'lampmates-save.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 9000); };
+    const pick = () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.txt,text/plain'; i.onchange = async () => { const f = i.files?.[0]; if (f) load(f.size < 1e5 ? await f.text() : ''); }; i.click(); };
+    this.ui.show(`<div class="panel"><h2>${t('Save game')}</h2><p>${esc(t('Your progress is stored only in this browser. If you clear its data, it is gone. Keep this code or the file in a safe place. Nothing is sent anywhere.'))}</p><textarea id="own" class="code" dir="ltr" readonly rows="3" tabindex="-1" aria-label="${esc(t('Save game'))}">${code}</textarea><div class="row"></div><textarea id="in" class="code" dir="auto" rows="2" spellcheck="false" placeholder="${esc(t('Paste a code here'))}"></textarea><div class="row two"></div><p class="new note" role="status" hidden></p></div>`, 'mid dim', [{ label: t('Copy code'), go: () => void copy() }, { label: t('Save as file'), go: file }, { label: t('Load code'), go: () => load(q<HTMLTextAreaElement>('#in').value) }, { label: t('Load file'), go: pick }, { label: t('Back'), go: back }], '.row', back);
+    q('.two').append(...[...this.ui.root.querySelectorAll('button')].slice(2)); say(note);
+  }
   looksMenu(start = 0) {
-    const n = this.save.unlocked, nx = PIECES.filter((p) => p.at > n).sort((a, b) => a.at - b.at)[0], back = () => this.titleMenu(4);
-    const it = [0, 1].flatMap((p) => SLOTS.map(([slot, name], k) => { const L = this.save.looks; return { label: `${t(name)}: ${t(pieceName(slot, L[p][slot]))}`, head: k ? undefined : NAMES[p], go: () => { L[p][slot] = nextPiece(slot, L[p][slot], n, L[1 - p][slot]); this.wear(); this.store(); this.looksMenu(p * 3 + k); } }; }));
-    this.ui.show(`<div class="panel"><h2>${t('Looks')}</h2><div class="menu"></div><p>${nx ? t('Finish level {0} to unlock the next look.', nx.at) : t('You have unlocked every look.')}</p><div class="row"></div></div>`, 'looks', it, '.menu', back, start); this.addBack(back);
+    const n = this.save.unlocked, rc = this.recs, nx = PIECES.filter((p) => (p.at ?? 0) > n).sort((a, b) => a.at! - b.at!)[0], nr = REWARDS.find((q) => q.slot && q.rec > rc), back = () => this.titleMenu(4);
+    const it = [0, 1].flatMap((p) => SLOTS.map(([slot, name], k) => { const L = this.save.looks; return { label: `${t(name)}: ${t(pieceName(slot, L[p][slot]))}`, head: k ? undefined : NAMES[p], go: () => { L[p][slot] = nextPiece(slot, L[p][slot], n, L[1 - p][slot], rc); this.wear(); this.store(); this.looksMenu(p * SLOTS.length + k); } }; }));
+    this.ui.show(`<div class="panel"><h2>${t('Looks')}</h2><div class="menu"></div><p>${nx ? t('Finish level {0} to unlock the next look.', nx.at!) : ''} ${nr ? t('Find {0} more records for {1}.', nr.rec - rc, t(nr.name)) : ''}${!nx && !nr ? t('You have unlocked every look.') : ''}</p><div class="row"></div></div>`, 'looks', it, '.menu', back, start); this.addBack(back);
   }
   settings(back: () => void) {
-    this.ui.show(`<div class="panel"><h2>${t('Settings')}</h2><label class="set">${t('Music')} <input id="sm" type="range" min="0" max="100" value="${this.save.music}"></label><label class="set">${t('Sound')} <input id="ss" type="range" min="0" max="100" value="${this.save.sound}"></label><div class="row"></div></div>`, 'mid dim', [{ label: t('Back'), go: back }, { label: document.fullscreenElement ? t('Leave full screen') : t('Full screen'), go: () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.().catch(() => {}); } }, { label: getLang() === 'de' ? 'Sprache: Deutsch' : 'Language: English', go: () => { this.language(); this.settings(back); } }], '.row', back);
+    this.ui.show(`<div class="panel"><h2>${t('Settings')}</h2><label class="set">${t('Music')} <input id="sm" type="range" dir="ltr" min="0" max="100" value="${this.save.music}"></label><label class="set">${t('Sound')} <input id="ss" type="range" dir="ltr" min="0" max="100" value="${this.save.sound}"></label><div class="row"></div></div>`, 'mid dim', [{ label: t('Back'), go: back }, { label: document.fullscreenElement ? t('Leave full screen') : t('Full screen'), go: () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.().catch(() => {}); } }, { label: t('Save game'), go: () => this.backup(() => this.settings(back)) }, { ...this.langItem(), go: () => this.languageMenu(() => this.settings(back)) }], '.row', back);
     const q = (id: string) => document.getElementById(id) as HTMLInputElement; q('sm').oninput = () => { this.save.music = +q('sm').value; this.a.volM = this.save.music / 100; this.a.volumes(); this.store(); }; q('ss').oninput = () => { this.save.sound = +q('ss').value; this.a.volS = this.save.sound / 100; this.a.volumes(); this.store(); this.ui.blip('ui'); };
   }
 
   key(e: KeyboardEvent) {
+    if (e.target instanceof HTMLTextAreaElement) { if (e.code === 'Escape') this.ui.goBack(); return; }
     if (this.joining && !e.repeat) { if (e.code === 'Space' && !this.seats.includes('kb')) { e.preventDefault(); this.joining('kb'); return; } if (e.code === 'Enter' && !this.seats.includes('kb2') && !(this.seats[0] && this.seats[1])) { e.preventDefault(); this.joining('kb2'); return; } }
     if (this.state === 'play') { if (e.code === 'Escape') this.pause(); return; }
     if (!this.ui.open) return; const m: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] };
@@ -204,7 +252,7 @@ export class Game {
     const boss = s.boss >= 0 ? s.ents[s.boss].v : -1, sc = s.score.map(Math.floor), key = [s.pl.map((p) => `${Math.round(p.hp)}${p.alive}`), this.solo.active, s.pl[0].sparks + s.pl[1].sparks, s.records, Math.floor(this.time), boss, sc, Math.ceil(s.clock), Math.ceil(s.serve), !!this.bannerEl?.isConnected].join(); if (key === this.hudKey) return; this.hudKey = key;
     const bar = (p: number) => `<div class="bar b${p} ${this.mode === 'solo' && !lv.versus && this.solo.active === p ? 'act' : ''} ${s.pl[p].hp < 30 ? 'low' : ''}" title="${NAMES[p]}"><i style="width:${Math.max(0, s.pl[p].alive ? s.pl[p].hp : 0)}%"></i></div>`;
     let h = `<div class="heat">${bar(0)}${bar(1)}</div>`; if (lv.versus) h += `<div class="score"><span>${sc[0]}</span>${s.clock ? `<small>${Math.ceil(s.clock)}</small>` : ''}<span>${sc[1]}</span></div>`; else h += `<div class="got">${t('Sparks')} ${s.pl[0].sparks + s.pl[1].sparks - s.records}<br>${t('Records')} ${s.records}/3<br>${fmt(this.time)}</div>`;
-    if (boss > 0) h += `<div class="boss">${[1, 2, 3, 4, 5].map((i) => `<i class="${i > boss ? 'off' : ''}"></i>`).join('')}</div>`; if (lv.versus && s.serve > 0) h += `<div class="big" style="top:42%">${Math.ceil(s.serve)}</div>`; const keep = this.bannerEl; this.hud.innerHTML = h; if (keep) setTimeout(() => {}, 0); if (keep && !keep.dataset.done) { this.hud.append(keep); }
+    if (boss > 0) h += `<div class="boss">${Array.from({ length: bossOf(s.ents[s.boss].d).hits }, (_, i) => i + 1).map((i) => `<i class="${i > boss ? 'off' : ''}"></i>`).join('')}</div>`; if (lv.versus && s.serve > 0) h += `<div class="big" style="top:42%">${Math.ceil(s.serve)}</div>`; const keep = this.bannerEl; this.hud.innerHTML = h; if (keep) setTimeout(() => {}, 0); if (keep && !keep.dataset.done) { this.hud.append(keep); }
     if (keep && !keep.dataset.t) { keep.dataset.t = '1'; setTimeout(() => { keep.dataset.done = '1'; keep.remove(); }, 2100); }
   }
   drawTalk(dt: number) {

@@ -17,7 +17,7 @@ function lastOrders(): LevelDef {
   // too high and too smooth for one blob: fuse, stand the big ball up, split
   b.rise(5).run(15).rect(109, 2, 1, 5, T.GLASS).say(104, 3, 1, 'Too smooth to climb. But if we melt together and burst apart, one of us flies!', 3).add({ t: 'tip', x: 105.5, y: 4, r: 4.5 });
   b.leg(2, 106.5, 3.2, { r: 1.5, act: 'fuse' }).leg(2, 107, 3.2, { r: 1.6, act: 'split' }).leg(2, 113, 8);
-  b.rect(112, 12, 5, 1).add({ t: 'record', x: 114.5, y: 13.8 }, { t: 'goal', x: 119, y: 8 }).leg(2, 119, 8);
+  b.rect(112, 12, 5, 1).add({ t: 'record', x: 114.5, y: 13.8 }, { t: 'goal', x: 119, y: 7 }).leg(2, 119, 8);
   return b.build('bar1', 'Last Orders', 0, 75);
 }
 
@@ -54,4 +54,12 @@ function downTheHatch(): LevelDef {
   b.add({ t: 'chill', x: 30, y: 3.6, x1: 44, speed: 2.6 }, { t: 'moth', x: 24, y: 9 }, { t: 'record', x: 20, y: 5.6 }, { t: 'goal', x: 11, y: 3 }).rect(28, 3, 1, 2).rect(18, 10, 4, 1).sparks(33, 6, 6, 1.7, 0, 0.7).leg(2, 11, 4);
   return b.build('bar3', 'Down the Hatch', 0, 85);
 }
-export const ch1 = [lastOrders(), bottleNeck(), downTheHatch()];
+
+function onTheRocks(): LevelDef {
+  const b = new Builder(44, 22); b.spawn = [[4, 7], [3, 9]]; b.g = 4; b.rect(0, 0, 2, 22).rect(42, 0, 2, 22).run(44).rect(2, 4, 4, 2);
+  b.rect(10, 8, 4, 1).rect(24, 8, 4, 1).rect(17, 11, 4, 1).add({ t: 'lamp', x: 3.4, y: 6 }, { t: 'lamp', x: 34, y: 4 }, { t: 'boss', kind: 'ice', x: 22, y: 5.28, x0: 7, x1: 32, floor: 4 }, ...[0, 1, 2, 3, 4, 5].map(() => ({ t: 'cube' as const, x: 22, y: 5 })), { t: 'goal', x: 38, y: 4 }, { t: 'door', x: 32.5, y: 6.5, w: 0.9, h: 5, dx: 0, dy: 4.9, sig: ['boss'], speed: 7 }).rect(32, 9, 1, 13);
+  b.say(4, 7, 2, 'LAST CALL. EVERYTHING GOES ON ICE.', 6).say(4, 7, 1, 'It gets hot when it spits. Its lid opens: jump on top and go heavy ({heavy})!', 6);
+  b.add({ t: 'record', x: 12, y: 10 }, { t: 'record', x: 26, y: 10 }, { t: 'record', x: 19, y: 13 }).sparks(8, 5, 12, 2);
+  return b.build('bar4', 'On the Rocks', 0, 90);
+}
+export const ch1 = [lastOrders(), bottleNeck(), downTheHatch(), onTheRocks()];

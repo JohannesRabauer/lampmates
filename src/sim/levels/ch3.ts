@@ -39,4 +39,12 @@ function sideB(): LevelDef {
   b.down(8).run(4).up(3).gap(6).run(13).add({ t: 'chill', x: 146.5, y: 7.6, x1: 150.5, speed: 2.4 }, { t: 'goal', x: 155, y: 7 }).sparks(127, 12.4, 6, 1.3, -1.3).sparks(142, 10, 4, 1.4, 0, 0.6).leg(2, 155, 8);
   return b.build('dis3', 'Side B', 2, 90);
 }
-export const ch3 = [soundcheck(), mirrorball(), sideB()];
+
+function cleanSweep(): LevelDef {
+  const b = new Builder(46, 22); b.spawn = [[4, 7], [3, 9]]; b.g = 4; b.rect(0, 0, 2, 22).rect(44, 0, 2, 22).run(46).rect(2, 4, 4, 2);
+  b.rect(12, 8, 4, 1).rect(25, 8, 4, 1).add({ t: 'lamp', x: 3.4, y: 6 }, { t: 'lamp', x: 38.4, y: 4 }, { t: 'boss', kind: 'vac', x: 27, y: 4.95, x0: 6, x1: 35, floor: 4 }, { t: 'goal', x: 40.6, y: 4 }, { t: 'door', x: 35.5, y: 6.5, w: 0.9, h: 5, dx: 0, dy: 4.9, sig: ['boss'], speed: 7 }).rect(35, 9, 1, 13);
+  b.say(4, 7, 2, 'PARTY OVER. ALL CRUMBS INTO THE BAG.', 6).say(4, 7, 0, 'It sucks us in! Hold Stick ({stick}), jump over it, and let it crash. Then heavy ({heavy}) onto its lid!', 6);
+  b.add({ t: 'record', x: 14, y: 10 }, { t: 'record', x: 27, y: 10 }, { t: 'record', x: 20.5, y: 11 }).sparks(8, 5, 13, 2);
+  return b.build('dis4', 'Clean Sweep', 2, 90);
+}
+export const ch3 = [soundcheck(), mirrorball(), sideB(), cleanSweep()];
