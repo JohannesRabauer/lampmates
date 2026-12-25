@@ -95,7 +95,7 @@ export const DE: Record<string, string> = {
   'It gets hot when it spits. Its lid opens: jump on top and go heavy ({heavy})!': 'Wenn sie spuckt, läuft sie heiß. Dann geht der Deckel auf: Spring drauf und mach dich schwer ({heavy})!',
   'Deep Breath': 'Tief Luft holen',
   'IT IS MUCH TOO WARM DOWN HERE.': 'HIER UNTEN IST ES VIEL ZU WARM.',
-  'Cold cannot get into the oil: dive with Heavy ({heavy})! When it hangs low and glows, shoot up from below ({expand})!': 'Ins Öl kommt die Kälte nicht: Tauch mit Schwer ({heavy})! Wenn sie tief hängt und glüht, schieß von unten hoch ({expand})!',
+  'Cold cannot get into the oil: dive with Heavy ({heavy})! When it hangs low and glows, shoot up from below ({expand})!': 'Ins Öl kommt die Kälte nicht: Mach dich schwer ({heavy}) und tauch ab! Wenn sie tief hängt und glüht, schieß von unten hoch ({expand})!',
   'Do what you like. I was only rented for the summer anyway.': 'Macht doch, was ihr wollt. Ich war sowieso nur für den Sommer gemietet.',
   'Too light alone. We have to melt together!': 'Allein zu leicht. Wir müssen verschmelzen!',
   'Now get on top of it and hold Heavy: {heavy}': 'Jetzt springt drauf und haltet Schwer: {heavy}',
