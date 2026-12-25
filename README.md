@@ -76,7 +76,7 @@ Each level hides three records and has a gold time to beat.
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="docs/media/looks.webp" alt="Mango and Plum with hats, sunglasses, crowns and new colours" width="100%"><br><b>Looks</b><br>Finished levels and found records unlock colours, hats, eyes and extras.</td>
-<td width="50%" valign="top"><img src="docs/media/together.webp" alt="Mango and Plum reach the lamp at the end of a level and make it glow" width="100%"><br><b>Together</b><br>Two players on one screen, with any mix of gamepads, keyboard and mouse. This is how the game is meant to be played.</td>
+<td width="50%" valign="top"><img src="docs/media/together.webp" alt="Mango and Plum reach the lamp at the end of a level and make it glow" width="100%"><br><b>Together</b><br>Two players on one screen, with any mix of gamepads, keyboard and mouse. This is how the game is meant to be played. Or on two devices, see below.</td>
 </tr>
 </table>
 
@@ -103,9 +103,15 @@ A second player on the same keyboard uses the arrow keys, Enter (puff up), M (st
 > - To fuse, both press Fuse within 4 seconds. The wax pulls you together when you are close. You stay one ball until somebody presses it again.
 > - To break a hard floor: fuse, jump, and one of you holds Heavy while falling.
 
+## On two devices
+
+Both open the game, best in the same Wi-Fi. One picks **Play together, On two devices, Open a game** and gets a code of five characters. The other picks **Type in a code** and types it in. The first one is Mango and picks the levels, the other one is Plum. Progress counts for both.
+
+Browsers cannot find each other in a Wi-Fi by themselves. So the public server of [PeerJS](https://peerjs.com) introduces the two, and a public Google server tells each device its address. Both see your internet address, and you need internet to connect. After that the two devices talk directly, and no server carries the game. Some guest and company networks block this.
+
 ## Your saved game
 
-Progress is stored only in your browser. The game has no accounts and sends your progress nowhere. If you clear the browser's data, the progress is gone, so keep a copy: **Settings, Save game** gives you a short code to copy and a file to save. The game reminds you after each chapter.
+Progress is stored only in your browser. The game has no accounts and sends your progress nowhere, also when you play on two devices. If you clear the browser's data, the progress is gone, so keep a copy: **Settings, Save game** gives you a short code to copy and a file to save. The game reminds you after each chapter.
 
 Load the code or the file in any browser to carry on there. Loading never loses anything: for every level the better result of the two is kept.
 

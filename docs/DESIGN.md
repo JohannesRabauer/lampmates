@@ -29,6 +29,7 @@ src/sim/levels levels, written as code with a small builder
 src/render/    WebGL2 drawing: wax, light, backgrounds
 src/audio/     music and sounds, all made in code
 src/game/      loop, menus, input, story, languages, saving, solo control, versus CPU
+src/net/       two devices: finding each other, sending inputs and states
 tools/         automatic players
 ```
 
@@ -70,6 +71,14 @@ The game is inspired by Gish but copies no code, levels, art, sound or names. Th
 - Hats and extras are drawn by `Renderer` on top of the wax. They tilt with the blob, slide down under a low ceiling, and one pair of headphones goes around the whole fused ball.
 - Colours and their palettes are in `src/render/looks.ts`, what unlocks when is in `src/game/skins.ts`.
 - A dialog that appears during play ignores input for 0.9 seconds and until all buttons were let go (`UI.lock`).
+
+## Two devices
+
+- `src/net/link.ts` brings the two together. The code is part of a PeerJS name (`lampmates-CODE`), the public PeerJS server passes on the first messages, then a direct WebRTC line takes over and the server is let go. There is no relay server, so networks that forbid direct lines do not work.
+- `src/net/online.ts` keeps the two games the same. The host's game is the true one. It sends its whole state every second tick (`src/sim/state.ts`). The guest sends the last twelve inputs every tick, moves at once, and when a state comes in replays the inputs that the host had not seen yet. So a lost packet costs nothing.
+- `pack` and `unpack` walk through the same fields. **Whoever adds a field to the simulation that changes during play adds it to `state.ts`**, a test plays every level to check this.
+- `VERSION` is a checksum of all levels plus `NET`. **Raise `NET` when rules or messages change without a level changing.** Different versions refuse to play together.
+- The code has five characters without I, L, O, 0 and 1.
 
 ## Sharpness
 

@@ -18,7 +18,8 @@ export class InputHub {
   playing = false; onPadLost: (i: number) => void = () => {}; prevPad: boolean[][] = [];
 
   constructor(cv: HTMLElement) {
-    addEventListener('keydown', (e) => { if (this.playing && ['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Slash'].includes(e.code)) e.preventDefault(); if (!e.repeat) { this.keys.add(e.code); this.fresh.add(e.code); this.last = 'kb'; } });
+    // letters typed into a text field are no game keys, else a phone's own keyboard would hide the touch buttons
+    addEventListener('keydown', (e) => { if (e.target instanceof HTMLInputElement && e.target.type === 'text' && !['Escape', 'Enter', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.key)) return; if (this.playing && ['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Slash'].includes(e.code)) e.preventDefault(); if (!e.repeat) { this.keys.add(e.code); this.fresh.add(e.code); this.last = 'kb'; } });
     addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => { this.keys.clear(); this.touch.btn.clear(); this.mouse.l = this.mouse.r = this.mouse.m = false; });
     cv.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; if (Math.hypot(e.movementX, e.movementY) > 2) this.last = 'mouse'; this.mouse.x = e.clientX; this.mouse.y = e.clientY; });
     cv.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') return; this.last = 'mouse'; this.mouse.x = e.clientX; this.mouse.y = e.clientY; if (e.button === 0) { if (this.onPartner(e.clientX, e.clientY)) this.mouse.swap = true; else this.mouse.l = true; } if (e.button === 2) this.mouse.r = true; if (e.button === 1) { this.mouse.m = true; this.mouse.mAt = performance.now(); e.preventDefault(); } });
