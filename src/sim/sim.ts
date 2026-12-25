@@ -701,10 +701,11 @@ export class Sim {
   bossMove(e: Ent, b: Body, goTo: (b: Body, x: number, y: number, s: number) => void) {
     if (e.d.t !== 'boss') return; if (e.d.kind) { this.smallBoss(e, b, goTo); return; } const d = e.d, rage = 5 - e.v;
     e.t -= DT; const live = this.targets(); if (e.dead || !live.length) { if (e.dead) goTo(b, b.x, d.floor - 6, 6); else goTo(b, d.x, d.y, 3); return; }
-    const tgt = live.reduce((a, p) => (Math.abs(p.cx - b.x) < Math.abs(a.cx - b.x) ? p : a));
+    // it goes for whoever it can get above. If all hide in a corner it does not wait forever
+    const inn = live.filter((p) => p.cx > d.x0 + 0.6 && p.cx < d.x1 - 0.6), tgt = (inn.length ? inn : live).reduce((a, p) => (Math.abs(p.cx - b.x) < Math.abs(a.cx - b.x) ? p : a));
     if (e.s === 0) {
       goTo(b, clamp(tgt.cx, d.x0 + 2, d.x1 - 2), d.y + Math.sin(this.t * 2) * 0.4, 3.6 + rage * 0.7);
-      if (e.t <= 0 && Math.abs(tgt.cx - b.x) < 1.6) { e.s = 1; e.t = 0.75 - rage * 0.07; this.emit('windup', b.x, b.y); }
+      if (e.t <= 0 && (Math.abs(tgt.cx - b.x) < 1.6 || (e.t < -2 && !inn.length))) { e.s = 1; e.t = 0.75 - rage * 0.07; this.emit('windup', b.x, b.y); }
     } else if (e.s === 1) { goTo(b, b.x + Math.sin(this.t * 60) * 0.06, d.y + 0.8, 5); if (e.t <= 0) { e.s = 2; e.t = 2; } }
     else if (e.s === 2) {
       goTo(b, b.x, d.floor + 0.75, 24);
@@ -730,14 +731,14 @@ export class Sim {
       if (e.s === 0) {
         goTo(b, b.x, y0, 12);
         if (e.t <= 0 && e.n >= 2 + Math.min(1, rage)) { e.s = 2; e.t = 0.95 - rage * 0.1; this.emit('windup', b.x, b.y); shake(); }
-        else if (e.t <= 0) { const T0 = 0.72, x = clamp(clamp(tgt.cx, b.x - 6 - rage, b.x + 6 + rage), lo, hi); e.vx = (x - b.x) / T0; e.vy = 20 * T0; e.s = 1; e.n++; this.emit('boing', b.x, b.y); }
+        else if (e.t <= 0) { const T0 = 0.92 - rage * 0.07, x = clamp(clamp(tgt.cx, b.x - 6 - rage, b.x + 6 + rage), lo, hi); e.vx = (x - b.x) / T0; e.vy = 20 * T0; e.s = 1; e.n++; this.emit('boing', b.x, b.y); }
       } else if (e.s === 1) {
-        e.vy -= 40 * DT; b.vx = e.vx; b.vy = e.vy; if (b.y + e.vy * DT <= y0) { goTo(b, b.x, y0, 40); e.s = 0; e.t = 0.6 - rage * 0.1; this.emit('thud', b.x, d.floor); hitFloor(2.3, 16); }
+        e.vy -= 40 * DT; b.vx = e.vx; b.vy = e.vy; if (b.y + e.vy * DT <= y0) { goTo(b, b.x, y0, 40); e.s = 0; e.t = 0.9 - rage * 0.15; this.emit('thud', b.x, d.floor); hitFloor(2.1, 12 + rage * 2); }
       } else if (e.s === 2) {
         goTo(b, b.x + Math.sin(this.t * 70) * 0.05, y0, 5);
         if (e.t <= 0) {
-          e.s = 3; e.t = 3.4 - rage * 0.25; e.on = false; e.n = 0; let k = 0; this.emit('spit', b.x, b.y + 1);
-          for (const c of this.ents) if (c.d.t === 'cube' && c.dead && k < 2 + rage) { c.dead = false; c.x = b.x; c.y = b.y + 1.2; c.vx = [-5, 5, -2.4, 7, -7][k]; c.vy = 11 + (k % 2) * 2; c.t = 0; k++; }
+          e.s = 3; e.t = 3.4 - rage * 0.25; e.on = false; e.n = 0; let k = 0; const to = Math.sign(tgt.cx - b.x) || 1; this.emit('spit', b.x, b.y + 1);
+          for (const c of this.ents) if (c.d.t === 'cube' && c.dead && k < 1 + rage) { c.dead = false; c.x = b.x; c.y = b.y + 1.2; c.vx = [5, -5, 2.4][k] * to; c.vy = 11 + (k % 2) * 2; c.t = 0; k++; }
         }
       } else if (e.s === 3) { b.vx = b.vy = 0; if (e.t <= 0) { e.s = 4; e.t = 0.5; } }
       else { b.vx = b.vy = 0; if (e.t <= 0) { e.s = 0; e.t = 0.3; } }
@@ -849,7 +850,8 @@ export class Sim {
         case 'lamp':
           for (let p = 0; p < 2; p++) if (pl[p].alive && Math.hypot(pl[p].cx - e.x, pl[p].cy - e.y) < 2) {
             pl[p].hp = Math.min(100, pl[p].hp + 40 * DT);
-            if (!e.on) { for (const o of this.ents) if (o.d.t === 'lamp') o.on = false; e.on = true; this.check = [e.x, e.y]; this.emit('lamp', e.x, e.y, p); }
+            // lamps are listed in the order of the way. An earlier one never takes the way back over, or two players at two lamps would keep swapping it
+            if (!e.on && !this.ents.slice(this.ents.indexOf(e)).some((o) => o.d.t === 'lamp' && o.on)) { for (const o of this.ents) if (o.d.t === 'lamp') o.on = false; e.on = true; this.check = [e.x, e.y]; this.emit('lamp', e.x, e.y, p); }
           } break;
         case 'goal': {
           const near = (P: Player) => P.alive && Math.hypot(P.cx - e.x, P.cy - e.y) < 3.4; e.v = pl.filter(near).length;
@@ -956,9 +958,16 @@ export class Sim {
   pv = [0, 0, 0, 0];
   round() { if (this.lv.versus === 'sumo') this.tiles.set(this.lv.tiles); this.roundT = 0; this.serve = 1.4; for (let p = 0; p < 2; p++) { this.place(p, this.lv.spawn[p][0], this.lv.spawn[p][1]); this.pl[p].hp = 100; this.pl[p].inv = 0; } }
 
+  /** Two spots next to the last lamp, on its floor and clear of walls and things. Inside the floor they would be flung away, off the ledge or into the ice. */
+  besideLamp(): [number, number][] {
+    const [cx, cy] = this.check, y = cy + BALL_R + 0.04, out: [number, number][] = [], ok = (x: number) => !this.queryTiles(x, y, BALL_R) && [-0.6, 0.6].every((q) => solidT(this.tile(Math.floor(x + q), Math.floor(cy - 0.5)))) && !this.bodies.some((b) => { this.queryBody(b, x, y); return !b.ghost && bd < BALL_R; });
+    for (const d of [-1, 1, 0, -2, 2, -3, 3, -4, 4]) if (out.length < 2 && ok(cx + d) && out.every((o) => Math.abs(o[0] - cx - d) > 1.9)) out.push([cx + d, y]);
+    for (const d of [-1, 1]) if (out.length < 2) out.push([cx + d, y]); // the start of a level has no lamp and may be up in the air
+    return out[0][0] < out[1][0] ? out : [out[1], out[0]];
+  }
   /** After both went cold: back to the last warm lamp, world state stays. */
   revive() {
-    this.failed = false; const [cx, cy] = this.check; this.place(0, cx - 0.9, cy + 0.3); this.place(1, cx + 0.9, cy + 0.3);
+    this.failed = false; const at = this.besideLamp(); this.strand = 0; at.forEach(([x, y], p) => this.place(p, x, y));
     for (const P of this.pl) { P.hp = 100; P.inv = 1.5; } this.strand = 0;
     for (const e of this.ents) if (e.d.t === 'boss' && !e.dead) { e.s = 0; e.t = 3; e.n = 0; } else if (e.d.t === 'cube') e.dead = true;
     this.summarizePos();

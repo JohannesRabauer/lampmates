@@ -89,3 +89,20 @@ describe('start screen', () => {
     }
   });
 });
+
+describe('lamps', () => {
+  it('two players at two lamps do not keep taking the way back from each other', () => {
+    const s = new Sim(CAMPAIGN.find((l) => l.id === 'roof1')!); let lit = 0; s.place(0, 80, 13.9); s.place(1, 45, 8.9); for (let k = 0; k < 120; k++) { s.step([I(), I()]); lit += s.ev.filter((e) => e.t === 'lamp').length; }
+    expect(lit).toBeLessThan(3); expect(s.check[0]).toBe(79);
+  });
+  it('bring both back safely, everywhere: untouched, nobody is flung off a ledge or into the ice', () => {
+    for (const lv of CAMPAIGN) for (const l of lv.ents) if (l.t === 'lamp') {
+      const s = new Sim(lv); s.check = [l.x, l.y]; s.revive(); for (let k = 0; k < 120; k++) s.step([I(), I()]);
+      for (const P of s.pl) { expect(P.alive && P.hp > 80, `${lv.id} lamp ${l.x}`).toBe(true); expect(Math.hypot(P.cx - l.x, P.cy - l.y), `${lv.id} lamp ${l.x}`).toBeLessThan(4.5); }
+    }
+  });
+});
+
+describe('Frost', () => {
+  it('also drops when both hide in a corner', () => { const s = new Sim(CAMPAIGN.find((l) => l.id === 'roof3')!); let slams = 0; s.place(0, 3, 5); s.place(1, 5, 5); for (let k = 0; k < 60 * 12; k++) { s.step([I(), I()]); slams += s.ev.filter((e) => e.t === 'slam').length; } expect(slams).toBeGreaterThan(0); });
+});
