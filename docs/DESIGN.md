@@ -50,7 +50,9 @@ Every level lists `legs`: the waypoints of the intended route. The automatic pla
 
 It is better than a human at timing, so finishing proves a level is possible, not that it is fair. For that there is the clumsy player, which reacts 0.17 s late and picks a random move about one time in five.
 
-Every level ends at a lamp that both blobs leap into. Three levels have a boss: the cool box (`bar4`), the vacuum cleaner (`dis4`) and Frost (`roof3`). `npx tsx tools/bosses.ts` fights the first two ten times each from different starts.
+Every level ends at a lamp that both blobs leap into. Three levels have a boss: the ice machine (`bar4`), the vacuum cleaner (`dis4`) and Frost (`roof3`). `npx tsx tools/bosses.ts` fights each of them ten times from different starts, alone and for two. With `CLUMSY=1` the clumsy player fights them.
+
+List the lamps of a level in the order of the way: an earlier lamp never takes the way back over from a later one. Keep hazards at least two tiles away from a lamp, because both blobs come back there.
 
 ## Start screen
 
