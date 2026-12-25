@@ -152,4 +152,4 @@ This is a "source available" licence, not an open source one, because open sourc
 
 Inspired by the 2004 game Gish. Lampmates is an independent project, not connected to its makers, and uses none of its code, levels, art or sound.
 
-Fonts: Shrikhand, Josefin Sans, Lobster, Rubik, Lalezar and ZCOOL KuaiLe, all under the SIL Open Font License. Their authors and the licence text are in [public/licenses.txt](public/licenses.txt). Everything else, including graphics, music and sounds, is made in code for this game.
+Fonts: Shrikhand, Josefin Sans, Lobster, Rubik, Lalezar and ZCOOL KuaiLe, all under the SIL Open Font License. Their authors and the licence text are in [public/licenses.txt](public/licenses.txt). Online play uses [PeerJS](https://peerjs.com) (MIT) and the small libraries it needs, whose licences are in the same file. Everything else in the game, including graphics, music and sounds, is made in code for this game.

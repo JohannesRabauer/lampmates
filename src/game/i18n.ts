@@ -164,7 +164,7 @@ export const DE: Record<string, string> = {
   // two devices
   "On two devices": "Auf zwei Geräten",
   "Both open this game, best in the same Wi-Fi. One opens a game and gets a code, the other types it in.": "Beide öffnen dieses Spiel, am besten im selben WLAN. Einer öffnet ein Spiel und bekommt einen Code, der andere tippt ihn ein.",
-  "A small server introduces the two devices to each other. After that they talk directly.": "Ein kleiner Server macht die beiden Geräte miteinander bekannt. Danach reden sie direkt.",
+  "To connect, a PeerJS server and a Google server see your internet address, and so does the other device. After that the two talk directly. Nothing is contacted before you open a game or type in a code.": "Zum Verbinden sehen ein PeerJS-Server und ein Google-Server deine Internetadresse, und das andere Gerät auch. Danach reden die beiden direkt. Vorher, solange du kein Spiel öffnest und keinen Code eintippst, wird nichts kontaktiert.",
   "Open a game": "Spiel öffnen",
   "Type in a code": "Code eintippen",
   "Type in the code": "Tipp den Code ein",

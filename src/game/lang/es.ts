@@ -271,7 +271,7 @@ const texts: Record<string, string> = {
   // two devices
   "On two devices": "En dos dispositivos",
   "Both open this game, best in the same Wi-Fi. One opens a game and gets a code, the other types it in.": "Abrid los dos este juego, mejor en la misma red wifi. Uno abre una partida y recibe un código, el otro lo escribe.",
-  "A small server introduces the two devices to each other. After that they talk directly.": "Un pequeño servidor presenta los dos dispositivos. Después hablan directamente.",
+  "To connect, a PeerJS server and a Google server see your internet address, and so does the other device. After that the two talk directly. Nothing is contacted before you open a game or type in a code.": "Para conectar, un servidor de PeerJS y uno de Google ven tu dirección de internet, y el otro dispositivo también. Después los dos hablan directamente. No se contacta con nadie hasta que abres una partida o escribes un código.",
   "Open a game": "Abrir una partida",
   "Type in a code": "Escribir un código",
   "Type in the code": "Escribe el código",

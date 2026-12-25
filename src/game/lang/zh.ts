@@ -271,7 +271,7 @@ const texts: Record<string, string> = {
   // two devices
   "On two devices": "双设备游玩",
   "Both open this game, best in the same Wi-Fi. One opens a game and gets a code, the other types it in.": "两人都打开这个游戏，最好连接同一个 Wi-Fi。一人创建游戏并得到代码，另一人输入代码。",
-  "A small server introduces the two devices to each other. After that they talk directly.": "一个小型服务器让两台设备互相认识，之后它们直接通信。",
+  "To connect, a PeerJS server and a Google server see your internet address, and so does the other device. After that the two talk directly. Nothing is contacted before you open a game or type in a code.": "连接时，一个 PeerJS 服务器和一个 Google 服务器会看到你的网络地址，另一台设备也会看到。之后两台设备直接通信。在你创建游戏或输入代码之前，不会联系任何服务器。",
   "Open a game": "创建游戏",
   "Type in a code": "输入代码",
   "Type in the code": "请输入代码",
