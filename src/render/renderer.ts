@@ -125,6 +125,7 @@ export class Renderer {
     if (e.t === 'boing') { this.ring(e.x, e.y - 0.8, 2, [1, 0.35, 0.65]); this.shake = 0.1; }
     if (e.t === 'slam') { this.ring(e.x, e.y + 0.3, 5.5, [0.7, 0.9, 1], 0.5); this.burst(e.x, e.y + 0.2, 24, 9, 'chip', [0.45, 0.5, 0.6], 0.2, -1, 0.9); this.shake = 0.6; }
     if (e.t === 'thud' && e.v) { this.burst(e.x, e.y + 0.1, 8, 5, 'puff', [0.7, 0.85, 1], 0.2); this.shake = Math.max(this.shake, 0.3); }
+    if (e.t === 'tooLight') this.ring(e.x, e.y, 2.4, [0.7, 0.8, 1], 0.35);
     if (e.t === 'spit') { this.burst(e.x, e.y, 26, 8, 'mote', [0.6, 0.85, 1], 0.16, -1, 0.9); this.shake = 0.3; }
     if (e.t === 'crash') { this.ring(e.x, e.y, 3.5, [1, 0.7, 0.3], 0.5); this.burst(e.x, e.y, 26, 9, 'chip', [0.5, 0.35, 0.5], 0.17, -1, 1); this.shake = 0.7; }
     if (e.t === 'ignite') { this.ring(e.x, e.y + 2.4, 9, [1, 0.6, 0.35], 1.1); this.ring(e.x, e.y + 2.4, 5, [1, 0.8, 0.5], 0.7); for (const p of [0, 1]) this.burst(e.x, e.y + 3, 34, 9, 'mote', this.pal[p].main, 0.2, -1, 1.9); this.shake = 0.3; }
@@ -319,8 +320,11 @@ export class Renderer {
         case 'moth': if (!e.dead) this.add(15, e.x, e.y, 1.1, 0.88, Math.max(-0.4, Math.min(0.4, e.vx * -0.12)), d.x, soft(Math.hypot(e.vx, e.vy) > 1.6)); break;
         case 'boss': if (d.kind) {
           const rage = bossOf(d).hits - e.v, open = soft((e.s === 3 && !e.on) || e.dead); if (d.kind === 'ice') { const sq = e.s === 1 ? 1.05 : e.s === 2 ? 1 + 0.05 * Math.sin(t * 40) : 1 - 0.05 * Math.max(0, Math.sin(t * 4)); this.add(51, b!.x, b!.y + (sq - 1), 2.69 * (2 - sq), 2.3 * sq, 0, open, Math.min(1, rage / 2), [1, 1, 1], Math.sign(sim.pl[0].cx - b!.x) || 1); }
-          else { if (e.s < 2 && !e.dead) this.add(53, b!.x + e.vx * 7.1, b!.y - 0.2, 4.4, 1.9, e.vx > 0 ? 0 : Math.PI, 0); this.add(52, b!.x, b!.y, 3.17, 2.03, e.s === 2 ? -0.05 * e.vx : 0, open, (e.vx || 1) * (1 + rage)); }
-          if (open > 0.5 && !e.dead) for (const o of [0, 1, 2]) { const a = t * 3 + o * 2.09; this.add(5, b!.x + Math.cos(a) * 1.3, b!.y + 2.5 + Math.sin(a) * 0.25, 0.3, 0.3, 0, 0, 0, [1, 0.8, 0.3]); }
+          else if (d.kind === 'air') {
+            for (const o of [-1.3, 1.3]) if (!e.dead) this.add(1, b!.x + o, (b!.y + 0.9 + lv.h - 2) / 2, 0.06, (lv.h - 2.9 - b!.y) / 2, 0, 0.05, 0, [0.4, 0.4, 0.5]);
+            this.add(62, b!.x, b!.y, 3, 2.1, 0, open, Math.min(1, rage / 3)); if (open > 0.1 && !e.dead) this.add(2, b!.x, b!.y - 1.3, 2.6, 1.9, 0, 0, 0, [1.1 * open, 0.45 * open, 0.1 * open]);
+          } else { if (e.s < 2 && !e.dead) this.add(53, b!.x + e.vx * 7.1, b!.y - 0.2, 4.4, 1.9, e.vx > 0 ? 0 : Math.PI, 0); this.add(52, b!.x, b!.y, 3.17, 2.03, e.s === 2 ? -0.05 * e.vx : 0, open, (e.vx || 1) * (1 + rage)); }
+          if (open > 0.5 && !e.dead && d.kind !== 'air') for (const o of [0, 1, 2]) { const a = t * 3 + o * 2.09; this.add(5, b!.x + Math.cos(a) * 1.3, b!.y + 2.5 + Math.sin(a) * 0.25, 0.3, 0.3, 0, 0, 0, [1, 0.8, 0.3]); }
           break;
         } { this.add(17, b!.x, b!.y, 2, 0.75, e.dead ? sim.t * 0.8 % 0.5 : 0, e.s === 3 ? 1 : 0, 5 - e.v); if (!e.dead) { this.add(1, b!.x, b!.y + 4.4, 0.07, 3.6, 0, 0.05, 0, [0.4, 0.4, 0.5]); this.add(1, b!.x, b!.y + 0.92, 0.7, 0.2, 0, 0.08, 0, e.s === 3 && !e.on ? [3, 1.2, 0.3] : [0.3, 0.3, 0.4]); if (e.s === 3 && !e.on) this.add(2, b!.x, b!.y + 1.2, 2, 1.6, 0, 0, 0, [1.2, 0.5, 0.12]); } break; }
       }
@@ -349,6 +353,7 @@ export class Renderer {
     for (const e of sim.ents) {
       const d = e.d;
       if (d.t === 'beam' && see(e.x, e.y, d.len)) { const a = sim.beamAngle(e), half = d.half ?? 0.2; this.add(1, e.x, e.y, 0.42, 0.3, a, 0.1, 0, [0.6, 0.65, 0.75]); if (e.on) { let len = d.len; for (let s = 0.4; s < d.len; s += 0.25) { const m = sim.tile(Math.floor(e.x + Math.cos(a) * s), Math.floor(e.y + Math.sin(a) * s)); if (m !== T.EMPTY) { len = s + 0.3; break; } } this.add(16, e.x + (Math.cos(a) * len) / 2, e.y + (Math.sin(a) * len) / 2, len / 2, Math.tan(half) * len, a, 0, 0, [1, 1, 1], 1.6); } }
+      if (d.t === 'boss' && d.kind === 'air' && !e.dead && e.s === 0) { const a = -Math.PI / 2 + Math.sin(sim.t * 1.1) * 0.2, len = Math.max(1, (e.y - 0.7 - d.floor) / Math.cos(a + Math.PI / 2)); this.add(16, e.x + (Math.cos(a) * len) / 2, e.y - 0.7 + (Math.sin(a) * len) / 2, len / 2, 0.2 * len * 1.1, a, 0, 0, [1, 1, 1], 1.8); }
       if (d.t === 'boss' && !d.kind && !e.dead && e.s === 0) { const a = -Math.PI / 2 + Math.sin(sim.t * 1.3) * 0.35, len = Math.max(1, (e.y - d.floor) / Math.cos(a + Math.PI / 2)); this.add(16, e.x + (Math.cos(a) * len) / 2, e.y - 0.5 + (Math.sin(a) * len) / 2, len / 2, 0.2 * len * 1.1, a, 0, 0, [1, 1, 1], 2); }
     }
     if (faces) {

@@ -22,9 +22,9 @@ export type EntDef =
   | { t: 'say'; x: number; y: number; r: number; who: 0 | 1 | 2; text: string }
   | { t: 'chill'; x: number; y: number; x1: number; speed?: number }
   | { t: 'moth'; x: number; y: number; range?: number }
-  | { t: 'beam'; x: number; y: number; ang: number; amp: number; period: number; len: number; half?: number; off?: Sig; phase?: number }
+  | { t: 'beam'; x: number; y: number; ang: number; amp: number; period: number; len: number; half?: number; off?: Sig; phase?: number; cold?: number }
   | { t: 'fan'; x: number; y: number; w: number; h: number; ax: number; ay: number; sig?: Sig }
-  | { t: 'boss'; x: number; y: number; x0: number; x1: number; floor: number; kind?: 'ice' | 'vac' } // without a kind it is Frost
+  | { t: 'boss'; x: number; y: number; x0: number; x1: number; floor: number; kind?: 'ice' | 'air' | 'vac' } // without a kind it is Frost
   | { t: 'cube'; x: number; y: number } // an ice cube, asleep until the ice machine throws it
   | { t: 'glow'; x: number; y: number; r: number; c: number };
 
@@ -42,7 +42,7 @@ export interface Leg { air?: boolean;
 export type VersusMode = 'sumo' | 'ball' | 'rush' | 'king';
 
 /** Hits a boss takes, and half its width and height. */
-export const BOSS = { frost: { hits: 5, hw: 2, hh: 0.75 }, ice: { hits: 3, hw: 1.8, hh: 1.28 }, vac: { hits: 4, hw: 2.15, hh: 0.95 } } as const;
+export const BOSS = { frost: { hits: 5, hw: 2, hh: 0.75 }, ice: { hits: 3, hw: 1.8, hh: 1.28 }, air: { hits: 4, hw: 2.2, hh: 0.9 }, vac: { hits: 4, hw: 2.15, hh: 0.95 } } as const;
 export const bossOf = (d: EntDef) => BOSS[(d.t === 'boss' && d.kind) || 'frost'];
 
 export interface LevelDef {

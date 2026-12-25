@@ -14,6 +14,7 @@ export function findTips(lv: LevelDef): Tip[] {
   }
   lv.ents.forEach((d, i) => {
     if (d.t === 'plate' && d.need > 50) out.push({ x: d.x, y: d.y + 1, r: 6, text: 'Now hold Heavy on the plate: {heavy}', open: (s) => !s.ents[i].on });
+    if (d.t === 'boss' && !d.kind) out.push({ x: d.x, y: d.floor + 1, r: 40, text: 'Now get on top of it and hold Heavy: {heavy}', open: (s) => !s.ents[i].dead });
     if (d.t === 'tip') out.push({ x: d.x, y: d.y + 1, r: d.r, text: 'Roll until one of you is on top, then split: {fuse}', open: () => true });
   });
   return out;

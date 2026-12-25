@@ -1,5 +1,5 @@
 // Deterministic simulation: soft bodies, rigid bodies and game rules. No browser APIs in here.
-import { T, type EntDef, type LevelDef, bossOf } from './level';
+import { BOSS, T, type EntDef, type LevelDef, bossOf } from './level';
 
 export const N = 16; // particles per blob half
 export const SUB = 8;
@@ -121,6 +121,7 @@ export class Sim {
 
   rand() { this.rng = (this.rng * 1103515245 + 12345) & 0x7fffffff; return this.rng / 0x7fffffff; }
   emit(t: string, x: number, y: number, p = -1, v = 1, s?: string) { this.ev.push({ t, x, y, p, v, s }); }
+  get airy() { const d = this.boss >= 0 ? this.ents[this.boss].d : null; return d?.t === 'boss' && d.kind === 'vac'; }
   get fused() { return this.blobs.some((b) => b.mem.length === 2); }
   tile(i: number, j: number) {
     if (i < 0 || i >= this.lv.w) return T.WALL;
@@ -612,7 +613,8 @@ export class Sim {
     bounceV.length = 0;
     if (this.strand > 0 && this.blobs.length === 2) this.solveStrand(mass);
     for (const b of this.blobs) this.solveBlob(b);
-    if (this.blobs.length === 2) this.blobVsBlob(mass[0], mass[1]);
+    // alone against the vacuum cleaner, the partner must not get stuck between you and the nozzle
+    if (this.blobs.length === 2 && !(this.guard >= 0 && this.airy)) this.blobVsBlob(mass[0], mass[1]);
     this.bodyContacts();
     for (const m of this.motors) {
       if (!this.blobs.includes(m.b)) continue;
@@ -699,7 +701,7 @@ export class Sim {
 
   // boss: s = 0 hunting, 1 winding up, 2 dropping, 3 down and open, 4 rising. v = fuses left
   bossMove(e: Ent, b: Body, goTo: (b: Body, x: number, y: number, s: number) => void) {
-    if (e.d.t !== 'boss') return; if (e.d.kind) { this.smallBoss(e, b, goTo); return; } const d = e.d, rage = 5 - e.v;
+    if (e.d.t !== 'boss') return; if (e.d.kind) { this.smallBoss(e, b, goTo); return; } const d = e.d, rage = BOSS.frost.hits - e.v;
     e.t -= DT; const live = this.targets(); if (e.dead || !live.length) { if (e.dead) goTo(b, b.x, d.floor - 6, 6); else goTo(b, d.x, d.y, 3); return; }
     // it goes for whoever it can get above. If all hide in a corner it does not wait forever
     const inn = live.filter((p) => p.cx > d.x0 + 0.6 && p.cx < d.x1 - 0.6), tgt = (inn.length ? inn : live).reduce((a, p) => (Math.abs(p.cx - b.x) < Math.abs(a.cx - b.x) ? p : a));
@@ -717,11 +719,26 @@ export class Sim {
     else { goTo(b, b.x, d.y, 7); if (Math.abs(b.y - d.y) < 0.3) { e.s = 0; e.t = 2.3 - rage * 0.3; } }
   }
 
-  /** The two helpers of Frost.
-   *  Ice machine: s = 0 sits, 1 hops at you, 2 shakes, 3 overheated with its lid open, 4 closes.
-   *  Vacuum cleaner: s = 0 sucks you in, 1 revs up, 2 charges, 3 crashed with its lid open, 4 turns. */
+  /** Air conditioner over the oil: s = 0 follows you and blows cold down, 1 shakes, 2 comes down, 3 hangs low and glows underneath, 4 rises.
+   *  The cold ends at the oil. It can only be hit from below. */
+  airBoss(e: Ent, b: Body, goTo: (b: Body, x: number, y: number, s: number) => void) {
+    if (e.d.t !== 'boss') return; const d = e.d, B = bossOf(d), rage = B.hits - e.v, live = this.targets(), low = d.floor + 2.6 + B.hh; e.t -= DT;
+    if (e.dead) { b.ghost = true; goTo(b, b.x, d.floor - 5.1, 6); return; } if (!live.length) { e.s = 0; e.t = 2.5; goTo(b, d.x, d.y, 5); return; }
+    const inn = live.filter((P) => P.cx > d.x0 - 3 && P.cx < d.x1 + 3), tgt = (inn.length ? inn : live).reduce((a, P) => (Math.abs(P.cx - b.x) < Math.abs(a.cx - b.x) ? P : a));
+    if (e.s === 0) { goTo(b, clamp(tgt.cx, d.x0 + B.hw, d.x1 - B.hw), d.y - 2.5 + Math.sin(this.t * 2) * 0.4, 3 + rage * 0.6); if (e.t <= 0) { e.s = 1; e.t = 0.8 - rage * 0.08; this.emit('windup', b.x, b.y); } }
+    else if (e.s === 1) {
+      goTo(b, b.x + Math.sin(this.t * 60) * 0.06, b.y, 5);
+      if (e.t <= 0) { e.s = 2; let k = 0; this.emit('spit', b.x, b.y - 1); for (const c of this.ents) if (c.d.t === 'cube' && c.dead && k < 1 + rage) { c.dead = false; c.x = b.x; c.y = b.y - 1.4; c.vx = [3, -3, 6, -6][k] * (Math.sign(tgt.cx - b.x) || 1); c.vy = 2; c.t = 0; k++; } }
+    } else if (e.s === 2) { goTo(b, b.x, low, 7); if (Math.abs(b.y - low) < 0.1) { e.s = 3; e.t = 4.2 - rage * 0.3; e.on = false; b.vx = b.vy = 0; } }
+    else if (e.s === 3) { goTo(b, b.x, low, 7); if (e.t <= 0) { e.s = 4; } }
+    else { goTo(b, b.x, d.y - 2.5, 7); if (b.y > d.y - 2.9) { e.s = 0; e.t = 3 - rage * 0.35; } }
+  }
+
+  /** Helpers of Frost.
+   *  Ice machine: s = 0 sits, 1 hops at you, 2 shakes, 3 overheated with its lid open, 4 closes. Go heavy onto the open lid.
+   *  Vacuum cleaner: s = 0 sucks you in, 1 revs up, 2 charges, 3 chokes, 4 rests after the crash. Puff up in its nozzle while it sucks. */
   smallBoss(e: Ent, b: Body, goTo: (b: Body, x: number, y: number, s: number) => void) {
-    if (e.d.t !== 'boss') return; const d = e.d, B = bossOf(d), rage = B.hits - e.v, y0 = d.floor + B.hh, live = this.targets();
+    if (e.d.t !== 'boss') return; if (e.d.kind === 'air') { this.airBoss(e, b, goTo); return; } const d = e.d, B = bossOf(d), rage = B.hits - e.v, y0 = d.floor + B.hh, live = this.targets();
     const inside = this.pl.some((P) => P.alive && Math.abs(P.cx - b.x) < B.hw + 0.3 && Math.abs(P.cy - b.y) < B.hh + 0.3), hitFloor = (reach: number, dmg: number) => { for (let p = 0; p < 2; p++) { const P = this.pl[p], dx = P.cx - b.x; if (P.alive && Math.abs(dx) < reach && P.cy < d.floor + 1.5) this.hurt(p, dmg, Math.sign(dx) || 1, 0.6); } };
     // nobody rides along: whoever sits on the lid is thrown off
     const shake = () => { for (const q of this.blobs) for (const p of q.mem) { const P = this.pl[p]; if (Math.abs(P.cx - b.x) < B.hw + 0.4 && P.cy > b.y + B.hh && P.cy < b.y + B.hh + 1.3) for (let i = p * N; i < p * N + N; i++) { this.ky[i] += 11; this.kx[i] += (Math.sign(P.cx - b.x) || 1) * 7; } } };
@@ -733,11 +750,11 @@ export class Sim {
         if (e.t <= 0 && e.n >= 2 + Math.min(1, rage)) { e.s = 2; e.t = 0.95 - rage * 0.1; this.emit('windup', b.x, b.y); shake(); }
         else if (e.t <= 0) { const T0 = 0.92 - rage * 0.07, x = clamp(clamp(tgt.cx, b.x - 6 - rage, b.x + 6 + rage), lo, hi); e.vx = (x - b.x) / T0; e.vy = 20 * T0; e.s = 1; e.n++; this.emit('boing', b.x, b.y); }
       } else if (e.s === 1) {
-        e.vy -= 40 * DT; b.vx = e.vx; b.vy = e.vy; if (b.y + e.vy * DT <= y0) { goTo(b, b.x, y0, 40); e.s = 0; e.t = 0.9 - rage * 0.15; this.emit('thud', b.x, d.floor); hitFloor(2.1, 12 + rage * 2); }
+        e.vy -= 40 * DT; b.vx = e.vx; b.vy = e.vy; if (b.y + e.vy * DT <= y0) { goTo(b, b.x, y0, 40); e.s = 0; e.t = 1.1 - rage * 0.15; this.emit('thud', b.x, d.floor); hitFloor(1.95, 10 + rage * 2); }
       } else if (e.s === 2) {
         goTo(b, b.x + Math.sin(this.t * 70) * 0.05, y0, 5);
         if (e.t <= 0) {
-          e.s = 3; e.t = 3.4 - rage * 0.25; e.on = false; e.n = 0; let k = 0; const to = Math.sign(tgt.cx - b.x) || 1; this.emit('spit', b.x, b.y + 1);
+          e.s = 3; e.t = 3.8 - rage * 0.25; e.on = false; e.n = 0; let k = 0; const to = Math.sign(tgt.cx - b.x) || 1; this.emit('spit', b.x, b.y + 1);
           for (const c of this.ents) if (c.d.t === 'cube' && c.dead && k < 1 + rage) { c.dead = false; c.x = b.x; c.y = b.y + 1.2; c.vx = [5, -5, 2.4][k] * to; c.vy = 11 + (k % 2) * 2; c.t = 0; k++; }
         }
       } else if (e.s === 3) { b.vx = b.vy = 0; if (e.t <= 0) { e.s = 4; e.t = 0.5; } }
@@ -750,17 +767,18 @@ export class Sim {
       if (e.s === 1 && e.t <= 0) { e.s = 2; e.t = 4; }
       if (e.s === 2) {
         const x = e.vx > 0 ? hi : lo; goTo(b, x, y0, 12 + rage * 1.5);
-        for (let p = 0; p < 2; p++) { const P = this.pl[p]; if (P.alive && Math.abs(P.cx - b.x) < B.hw + 0.45 && P.cy < b.y + B.hh + 0.25) this.hurt(p, 24, e.vx, 0.8); }
+        for (let p = 0; p < 2; p++) { const P = this.pl[p]; if (P.alive && Math.abs(P.cx - b.x) < B.hw + 0.45 && P.cy < b.y + B.hh + 0.25) this.hurt(p, 18, e.vx, 0.8); }
         // when angry it comes straight back once before it runs hot
         if (Math.abs(b.x - x) < 0.05 && rage >= 2 && !e.n) { e.n = 1; e.s = 1; e.t = 0.5; b.vx = b.vy = 0; this.emit('thud', b.x + e.vx * B.hw, b.y); e.vx = -e.vx; }
-        else if (Math.abs(b.x - x) < 0.05) { e.n = 0; e.s = 3; e.t = 3.2 - rage * 0.2; e.on = false; b.vx = b.vy = 0; this.emit('crash', b.x + e.vx * B.hw, b.y); }
-      } else if (e.s === 3) { b.vx = b.vy = 0; if (e.t <= 0) { e.s = 4; e.t = 0.5; e.vx = -e.vx; } }
-      else if (e.s === 4) { b.vx = b.vy = 0; if (e.t <= 0) { e.s = 0; e.t = 2.8 - rage * 0.35; } }
+        else if (Math.abs(b.x - x) < 0.05) { e.n = 0; e.s = 4; e.t = 1.5 - rage * 0.15; b.vx = b.vy = 0; this.emit('crash', b.x + e.vx * B.hw, b.y); }
+      } else if (e.s === 3) { b.vx = b.vy = 0; if (e.t <= 0) { e.s = 1; e.n = 0; e.t = 0.9 - rage * 0.08; e.vx = Math.sign(tgt.cx - b.x) || e.vx; this.emit('windup', b.x, b.y); shake(); } }
+      else if (e.s === 4) { b.vx = b.vy = 0; if (e.t <= 0) { e.s = 0; e.t = 3.6 - rage * 0.35; e.vx = -e.vx; } }
       if (e.s < 2) for (let p = 0; p < 2; p++) {
-        // the pull: hold on with Stick or be heavy
-        const P = this.pl[p], dx = (P.cx - b.x) * e.vx; if (!P.alive || p === this.guard || dx < 0 || dx > 10 || P.cy > d.floor + 3.4) continue;
-        if (!P.stuck) for (let i = p * N; i < p * N + N; i++) this.kx[i] -= e.vx * (P.inp.heavy ? 0.05 : 0.17);
-        if (dx < B.hw + 0.85 && P.cy < b.y + 0.9) this.hurt(p, 14, e.vx, 0.7);
+        // the pull: hold on with Stick or be heavy, or puff up in the nozzle and plug it
+        const P = this.pl[p], dx = (P.cx - b.x) * e.vx; if (e.s === 3 || e.dead || !P.alive || p === this.guard || dx < 0 || dx > 10 || P.cy > d.floor + 3.4) continue;
+        if (!P.stuck) for (let i = p * N; i < p * N + N; i++) this.kx[i] -= e.vx * (P.inp.heavy ? 0.05 : 0.17 + rage * 0.02);
+        if (P.puff > 0 && P.lastJump < 0.35 && dx < B.hw + 1.7 && P.cy < b.y + 1.3) { e.s = 3; e.t = 1.3; e.on = false; e.n = 0; P.inv = Math.max(P.inv, 1); this.bossHit(e, b, p, e.vx * 9, 7); }
+        else if (dx < B.hw + 0.85 && P.cy < b.y + 0.9) this.hurt(p, 12, e.vx, 0.7);
       }
       b.ghost = e.s === 2 || (!!b.ghost && inside);
     }
@@ -768,7 +786,7 @@ export class Sim {
 
   /** Ice cubes slide, bounce off walls and break after a while. */
   cube(e: Ent) {
-    e.t += DT; e.vy -= 30 * DT; const free = (x: number, y: number) => !solidT(this.tile(Math.floor(x), Math.floor(y)));
+    e.t += DT; e.vy -= 30 * DT; if (this.inOil(e.x, e.y)) { e.vy = Math.max(e.vy, -3.4); e.vx *= 0.98; } const free = (x: number, y: number) => !solidT(this.tile(Math.floor(x), Math.floor(y)));
     if (!free(e.x + e.vx * DT + Math.sign(e.vx) * 0.4, e.y)) e.vx = -e.vx; e.x += e.vx * DT;
     if (!free(e.x, e.y + e.vy * DT - 0.4)) { if (e.vy < -4) this.emit('thud', e.x, e.y, -1, 0); e.vy = e.vy < -7 ? -e.vy * 0.35 : 0; } e.y += e.vy * DT;
     if (e.t > 4.2 || e.y < -2) { e.dead = true; this.emit('squash', e.x, e.y); return; } this.foe(e, 0.4, 10);
@@ -871,7 +889,7 @@ export class Sim {
         }
         case 'beam': {
           e.on = !(d.off && this.sig[d.off]); if (!e.on) break; const a = this.beamAngle(e);
-          for (let p = 0; p < 2; p++) this.chill(p, e.x, e.y, a, d.half ?? 0.2, d.len, 42); break;
+          for (let p = 0; p < 2; p++) this.chill(p, e.x, e.y, a, d.half ?? 0.2, d.len, d.cold ?? 42); break;
         }
         case 'boss': this.bossRules(e); break;
       }
@@ -901,16 +919,24 @@ export class Sim {
   /** Whom a boss goes for: the blobs that somebody steers. */
   targets() { return this.pl.filter((P, p) => P.alive && p !== this.guard); }
 
+  bossHit(e: Ent, b: Body, p: number, vx: number, vy: number) {
+    e.v--; this.emit('bosshit', b.x, b.y + 0.8, p, e.v); const q = this.blobs.find((z) => z.mem.includes(p));
+    if (q) for (const i of q.ring) { this.vy[i] = vy; this.vx[i] += vx; } if (e.v <= 0) { e.dead = true; this.emit('bossdead', b.x, b.y); }
+  }
   bossRules(e: Ent) {
     if (e.d.t !== 'boss') return; const b = this.bodies[e.body], B = bossOf(e.d), frost = !e.d.kind; e.x = b.x; e.y = b.y;
-    if (frost && e.s === 0) for (let p = 0; p < 2; p++) this.chill(p, b.x, b.y - 0.5, -Math.PI / 2 + Math.sin(this.t * 1.3) * 0.35, 0.2, 14, 26);
+    if (e.d.kind === 'air' && e.s === 0) for (let p = 0; p < 2; p++) if (this.pl[p].cy > e.d.floor - 0.7) this.chill(p, b.x, b.y - 0.7, -Math.PI / 2 + Math.sin(this.t * 1.1) * 0.2, 0.2, 14, 24);
+    if (frost && e.s === 0) for (let p = 0; p < 2; p++) this.chill(p, b.x, b.y - 0.5, -Math.PI / 2 + Math.sin(this.t * 1.3) * 0.35, 0.2, 14, 30);
     for (let p = 0; p < 2; p++) {
       const P = this.pl[p]; if (!P.alive) continue;
       const top = P.cy > b.y + B.hh && Math.abs(P.cx - b.x) < B.hw + 0.4 && this.reach(p, b.x, b.y + B.hh, 0.8) > 0;
-      if (e.s === 3 && !e.on && top && P.inp.heavy && (P.impactT < 0.12 && P.impact > 5)) {
-        e.on = true; e.v--; e.t = Math.min(e.t, 0.35); this.emit('bosshit', b.x, b.y + 0.8, p, e.v);
-        const q = this.blobs.find((z) => z.mem.includes(p)); if (q) for (const i of q.ring) { this.vy[i] = 11; this.vx[i] += Math.sign(P.cx - b.x || 1) * 4; }
-        if (e.v <= 0) { e.dead = true; this.emit('bossdead', b.x, b.y); }
+      if (e.d.kind === 'air') {
+        const under = P.cy < b.y - B.hh && Math.abs(P.cx - b.x) < B.hw + 0.4 && this.reach(p, b.x, b.y - B.hh, 0.9) > 0;
+        if (e.s === 3 && !e.on && under && P.impactT < 0.12 && P.impact > 2) { e.on = true; e.t = Math.min(e.t, 0.35); this.bossHit(e, b, p, Math.sign(P.cx - b.x || 1) * 3, -7); }
+      } else if (e.d.kind !== 'vac' && e.s === 3 && !e.on && top && (P.inp.heavy || (this.fused && this.pl[1 - p].inp.heavy)) && P.impactT < 0.12 && P.impact > (this.fused ? 3.5 : 5)) {
+        // one blob alone is too light for Frost
+        if (frost && !this.fused) { if (P.impactT < DT / 2) { this.emit('tooLight', b.x, b.y + 0.8, p); const q = this.blobs.find((z) => z.mem.includes(p)); if (q) for (const i of q.ring) this.vy[i] = 7; } }
+        else { e.on = true; e.t = Math.min(e.t, 0.35); this.bossHit(e, b, p, Math.sign(P.cx - b.x || 1) * 4, 11); if (this.fused) this.split(); }
       }
       if (frost && e.s === 2 && P.cy < b.y && Math.abs(P.cx - b.x) < 2.5 && b.y - P.cy < 1.7) this.hurt(p, 30, Math.sign(P.cx - b.x) || 1, 0.2);
     }

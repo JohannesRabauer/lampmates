@@ -4,12 +4,15 @@ import { DE, LANGS, browserLang } from '../src/game/i18n';
 import es from '../src/game/lang/es'; import zh from '../src/game/lang/zh'; import ru from '../src/game/lang/ru'; import ar from '../src/game/lang/ar';
 import { IDS, fromCode, mergeSave, newSave, toCode } from '../src/game/save';
 import { drift } from '../src/game/drift';
-import { PIECES, REWARDS, SLOTS, addRecords, cleanLooks, moveUnlocked, newAt, nextPiece } from '../src/game/skins';
+import { PIECES, REWARDS, SLOTS, addRecords, cleanLooks, moveUnlocked, moveUnlocked2, newAt, nextPiece } from '../src/game/skins';
 import { SCENES } from '../src/game/scenes';
 import { CHAPTERS, ENDING, PICTURES, PROLOGUE } from '../src/game/story';
 import { findTips, tipNow } from '../src/game/tips';
 import { CAMPAIGN, TITLE, VERSUS } from '../src/sim/levels';
+import { bossOf } from '../src/sim/level';
 import { Sim, noInput, type Input } from '../src/sim/sim';
+import { Solo } from '../src/game/solo';
+import { fightSmall } from '../tools/solve';
 
 const I = (o: Partial<Input> = {}): Input => ({ ...noInput(), ...o });
 const hatch = CAMPAIGN.find((l) => l.id === 'bar3')!, floorGone = (s: Sim) => [35, 37, 39, 41, 43].some((x) => s.tiles[42 * hatch.w + x] === 0);
@@ -68,7 +71,24 @@ describe('records', () => {
   it('every picture and story beat has its scene', () => { for (const b of [...PROLOGUE, ...ENDING, ...CHAPTERS.flatMap((c) => c.text), ...PICTURES]) expect(b.s in SCENES, b.s).toBe(true); });
 });
 
-describe('older saves', () => { it('keep their place although two boss levels were added', () => { const id = (n: number) => CAMPAIGN[moveUnlocked(n)]?.id; expect(id(0)).toBe('bar1'); expect(id(3)).toBe('bar4'); expect(id(4)).toBe('cel2'); expect(id(8)).toBe('dis3'); expect(id(9)).toBe('dis4'); expect(id(11)).toBe('roof3'); expect(moveUnlocked(12)).toBe(CAMPAIGN.length); }); });
+describe('older saves', () => { it('keep their place although three boss levels were added', () => {
+  const id = (n: number) => CAMPAIGN[moveUnlocked2(moveUnlocked(n))]?.id, two = (n: number) => CAMPAIGN[moveUnlocked2(n)]?.id;
+  expect([0, 3, 4, 8, 9, 11].map(id)).toEqual(['bar1', 'bar4', 'cel2', 'dis3', 'dis4', 'roof3']); expect(moveUnlocked2(moveUnlocked(12))).toBe(CAMPAIGN.length);
+  expect([6, 7, 8, 11, 13].map(two)).toEqual(['cel3', 'cel4', 'dis2', 'roof1', 'roof3']); expect(moveUnlocked2(14)).toBe(CAMPAIGN.length);
+}); });
+describe('every boss has its own weak spot', () => {
+  const start = (id: string) => { const s = new Sim(CAMPAIGN.find((l) => l.id === id)!), e = s.ents[s.boss], b = s.bodies[e.body]; return { s, e, b, max: e.v }; }, off = () => ({ ...noInput() });
+  const open = (id: string) => { const q = start(id); for (let k = 0; k < 3000 && q.e.s !== 3; k++) { q.s.pl.forEach((P) => (P.hp = 100)); q.s.step([off(), off()]); } expect(q.e.s).toBe(3); return q; };
+  const drop = (q: ReturnType<typeof start>, both: boolean) => { for (const c of q.s.ents) if (c.d.t === 'cube') c.dead = true; for (let y = 8; y < 13; y++) for (let x = 8; x < 32; x++) q.s.tiles[y * q.s.lv.w + x] = 0; /* no ledges in the way */ const H = bossOf(q.e.d).hh; q.s.place(0, q.b.x - (both ? 1 : 0), q.b.y + H + (both ? 5 : 3)); q.s.place(1, both ? q.b.x + 1 : q.b.x + 9, both ? q.b.y + H + 5 : q.b.y + 3); if (both) { q.s.blobs.forEach((z) => (z.age = 1)); for (let k = 0; k < 30 && !q.s.fused; k++) q.s.step([{ ...noInput(), x: 1, fuse: k % 6 < 3 }, { ...noInput(), x: -1, fuse: k % 6 < 3 }]); expect(q.s.fused).toBe(true); } for (let k = 0; k < 90 && q.e.v === q.max; k++) q.s.step([{ ...noInput(), heavy: true }, { ...noInput(), heavy: both }]); };
+  it('ice machine: heavy onto the open lid', () => { const q = open('bar4'); drop(q, false); expect(q.e.v).toBe(q.max - 1); });
+  it('Frost: one alone is too light, both as one ball are not, and the hit throws them apart', () => { const q = open('roof3'); drop(q, false); expect(q.e.v).toBe(q.max); const r = open('roof3'); drop(r, true); expect(r.e.v).toBe(r.max - 1); expect(r.s.fused).toBe(false); });
+  it('air conditioner: from above nothing happens, from below out of the oil it does', () => { const q = open('cel4'); drop(q, false); expect(q.e.v).toBe(q.max); expect(fightSmall(CAMPAIGN.find((l) => l.id === 'cel4')!, 150, new Solo()).ok).toBe(true); });
+  it('vacuum cleaner: chokes on a blob that puffs up in its nozzle', () => {
+    const go = (puff: boolean) => { const q = start('dis4'); q.e.s = 0; q.e.t = 9; q.e.vx = -1; q.s.place(0, q.b.x - 5.5, 5); q.s.place(1, 4, 7); for (let k = 0; k < 240 && q.e.v === q.max; k++) q.s.step([{ ...noInput(), expand: puff && q.b.x - q.s.pl[0].cx < 3.6 }, off()]); return q; };
+    expect(go(true).e.v).toBe(3); const n = go(false); expect(n.e.v).toBe(n.max); expect(n.s.pl[0].hp).toBeLessThan(100);
+  });
+  it('the cold of the air conditioner stops at the oil', () => { const hp = (heavy: boolean) => { const q = start('cel4'); q.s.place(0, 22, 7.5); q.s.place(1, 24, 7.5); for (let k = 0; k < 150; k++) q.s.step([{ ...noInput(), heavy }, { ...noInput(), heavy }]); return Math.min(...q.s.pl.map((P) => P.hp)); }; expect(hp(true)).toBeGreaterThan(80); expect(hp(false)).toBeLessThan(60); });
+});
 
 describe('the save game as a code', () => {
   const full = () => { const s = newSave(); s.unlocked = CAMPAIGN.length; s.seen = true; s.looks = [{ c: 6, h: 7, e: 4, x: 2 }, { c: 1, h: 5, e: 2, x: 1 }]; CAMPAIGN.forEach((l, i) => { s.best[l.id] = { time: 31.25 + i * 7, records: 3, mask: 7, sparks: 20 + i }; }); return s; };

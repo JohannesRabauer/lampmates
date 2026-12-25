@@ -4,7 +4,7 @@ import { PICTURES } from './story';
 export interface Piece { slot: keyof Look; id: number; name: string; at?: number; rec?: number }
 export const PIECES: Piece[] = [
   { slot: 'c', id: 0, name: 'Classic', at: 0 }, { slot: 'c', id: 1, name: 'Woodruff', at: 2 }, { slot: 'c', id: 2, name: 'Flamingo', at: 5 }, { slot: 'c', id: 3, name: 'Rainbow', at: 8 }, { slot: 'c', id: 4, name: 'Gold', at: 11 }, { slot: 'c', id: 5, name: 'Ice cold', at: 14 }, { slot: 'c', id: 6, name: 'Starry night', rec: 19 }, { slot: 'c', id: 7, name: 'Mirrorball', rec: 35 },
-  { slot: 'h', id: 0, name: 'No hat', at: 0 }, { slot: 'h', id: 1, name: 'Flower', at: 1 }, { slot: 'h', id: 2, name: 'Party hat', at: 3 }, { slot: 'h', id: 3, name: 'Top hat', at: 6 }, { slot: 'h', id: 4, name: 'Headphones', at: 9 }, { slot: 'h', id: 5, name: 'Crown', at: 14 }, { slot: 'h', id: 6, name: 'Bunny ears', rec: 9 }, { slot: 'h', id: 7, name: 'Disco helmet', rec: 29 },
+  { slot: 'h', id: 0, name: 'No hat', at: 0 }, { slot: 'h', id: 1, name: 'Flower', at: 1 }, { slot: 'h', id: 2, name: 'Party hat', at: 3 }, { slot: 'h', id: 3, name: 'Top hat', at: 6 }, { slot: 'h', id: 4, name: 'Headphones', at: 9 }, { slot: 'h', id: 5, name: 'Crown', at: 15 }, { slot: 'h', id: 6, name: 'Bunny ears', rec: 9 }, { slot: 'h', id: 7, name: 'Disco helmet', rec: 29 },
   { slot: 'e', id: 0, name: 'Normal', at: 0 }, { slot: 'e', id: 1, name: 'Cyclops', at: 4 }, { slot: 'e', id: 2, name: 'Sunglasses', at: 7 }, { slot: 'e', id: 3, name: 'Hearts', at: 10 }, { slot: 'e', id: 4, name: 'Stars', rec: 4 },
   { slot: 'x', id: 0, name: 'Nothing', at: 0 }, { slot: 'x', id: 1, name: 'Moustache', at: 12 }, { slot: 'x', id: 2, name: 'Bow tie', at: 13 },
 ];
@@ -30,3 +30,5 @@ const bits = (m: number) => (m & 1) + ((m >> 1) & 1) + ((m >> 2) & 1);
 export const addRecords = (old: Best | undefined, mask: number) => { const m = (old?.mask ?? 0) | mask; return { mask: m, records: Math.max(old?.records ?? 0, bits(m)) }; };
 /** Saves from before the two boss levels: they came in after the 3rd and after the 9th level. */
 export const moveUnlocked = (n: number) => (n > 9 ? n + 2 : n > 3 ? n + 1 : n);
+/** Saves from before the air conditioner, which came in after the 7th level. */
+export const moveUnlocked2 = (n: number) => (n > 7 ? n + 1 : n);

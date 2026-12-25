@@ -13,8 +13,8 @@ function soundcheck(): LevelDef {
 
 function mirrorball(): LevelDef {
   const b = new Builder(136, 26); b.spawn = [[4, 4], [6.2, 4]];
-  b.rect(0, 0, 2, 26).run(52).add({ t: 'ball', x: 12, y: 4.2, r: 1.15, m: 8 }, { t: 'beam', x: 49.7, y: 4.15, ang: Math.PI, amp: 0, period: 4, len: 33, half: 0.05, off: 'm' }, { t: 'plate', x: 45, y: 3, w: 3, need: 7, sig: 'm', latch: true }).rect(50, 7, 1, 19).add({ t: 'door', x: 50.5, y: 5, w: 0.9, h: 4, dx: 0, dy: 4, sig: ['m'] });
-  b.say(9, 4, 2, 'Oh! You are awake. Roll me ahead of you, dears. Cold light cannot get past me.', 3.4).sparks(18, 4, 8, 3).rect(22, 7, 4, 1).rect(31, 7, 4, 1).add({ t: 'record', x: 33, y: 8.8 }).leg(2, 43, 4, { sig: 'm' });
+  b.rect(0, 0, 2, 26).run(52).add({ t: 'ball', x: 12, y: 4.2, r: 1.15, m: 8 }, { t: 'beam', x: 49.7, y: 4.15, ang: Math.PI, amp: 0, period: 4, len: 33, half: 0.17, cold: 75, off: 'm' }, { t: 'plate', x: 45, y: 3, w: 3, need: 7, sig: 'm', latch: true }).rect(50, 7, 1, 19).add({ t: 'door', x: 50.5, y: 5, w: 0.9, h: 4, dx: 0, dy: 4, sig: ['m'] });
+  b.say(9, 4, 2, 'Oh! You are awake. Roll me ahead of you, dears. Cold light cannot get past me.', 3.4).sparks(18, 4, 8, 3).rect(17, 9, 34, 17).add({ t: 'record', x: 33, y: 7.9 }).leg(2, 43, 4, { sig: 'm' });
   b.run(6).add({ t: 'lamp', x: 54, y: 3 }).leg(2, 54, 4);
   b.gap(18, 1).add({ t: 'spinner', x: 62.6, y: 3.2, w: 6, h: 0.7, speed: -1.5 }, { t: 'spinner', x: 71.2, y: 3.6, w: 6, h: 0.7, speed: 1.5 }, { t: 'moth', x: 67, y: 12 }).sparks(61, 7, 7, 2, 0, 0.4).run(6).add({ t: 'lamp', x: 79.5, y: 3 }, { t: 'record', x: 67, y: 9.6 }).leg(2, 79, 4);
   b.run(26).rect(87, 3, 2, 2).rect(94, 3, 2, 2).rect(101, 3, 2, 2).add({ t: 'beam', x: 95, y: 17, ang: -Math.PI / 2, amp: 0.85, period: 4.8, len: 17, half: 0.16 }, { t: 'chill', x: 90, y: 3.6, x1: 93, speed: 1.6 }, { t: 'chill', x: 97, y: 3.6, x1: 100, speed: 2 }).say(82, 4, 0, 'It sweeps. Stay in the shadow of the boxes.', 2.6).sparks(88, 6, 3, 7).leg(2, 106, 4);
@@ -43,7 +43,7 @@ function sideB(): LevelDef {
 function cleanSweep(): LevelDef {
   const b = new Builder(46, 22); b.spawn = [[4, 7], [3, 9]]; b.g = 4; b.rect(0, 0, 2, 22).rect(44, 0, 2, 22).run(46).rect(2, 4, 4, 2);
   b.rect(12, 8, 4, 1).rect(25, 8, 4, 1).add({ t: 'lamp', x: 3.4, y: 6 }, { t: 'lamp', x: 38.4, y: 4 }, { t: 'boss', kind: 'vac', x: 27, y: 4.95, x0: 6, x1: 35, floor: 4 }, { t: 'goal', x: 40.6, y: 4 }, { t: 'door', x: 35.5, y: 6.5, w: 0.9, h: 5, dx: 0, dy: 4.9, sig: ['boss'], speed: 7 }).rect(35, 9, 1, 13);
-  b.say(4, 7, 2, 'PARTY OVER. ALL CRUMBS INTO THE BAG.', 6).say(4, 7, 0, 'It sucks us in! Hold Stick ({stick}), jump over it, and let it crash. Then heavy ({heavy}) onto its lid!', 6);
+  b.say(4, 7, 2, 'PARTY OVER. ALL CRUMBS INTO THE BAG.', 6).say(4, 7, 0, 'Let it suck you in, then puff up ({expand}) right in its nozzle. That chokes it! When it charges, jump over it.', 6);
   b.add({ t: 'record', x: 14, y: 10 }, { t: 'record', x: 27, y: 10 }, { t: 'record', x: 20.5, y: 11 }).sparks(8, 5, 13, 2);
   return b.build('dis4', 'Clean Sweep', 2, 90);
 }

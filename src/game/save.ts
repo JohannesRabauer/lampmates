@@ -1,23 +1,23 @@
 import type { Look } from '../render/looks';
 import { CAMPAIGN } from '../sim/levels';
 import { browserLang, type Lang } from './i18n';
-import { addRecords, moveUnlocked, type Best } from './skins';
+import { addRecords, moveUnlocked, moveUnlocked2, type Best } from './skins';
 
 /** `picked`: the player chose the language, otherwise the browser decides. */
 export interface Save { v: number; unlocked: number; best: Record<string, Best>; music: number; sound: number; seen: boolean; lang: Lang; picked?: boolean; looks: [Look, Look] }
 const KEY = 'lampmates.save.1', plain = (): Look => ({ c: 0, h: 0, e: 0, x: 0 });
-export const newSave = (): Save => ({ v: 2, unlocked: 0, best: {}, music: 70, sound: 80, seen: false, lang: 'en', looks: [plain(), plain()] });
+export const newSave = (): Save => ({ v: 3, unlocked: 0, best: {}, music: 70, sound: 80, seen: false, lang: 'en', looks: [plain(), plain()] });
 
 export function readSave(): Save {
   const s = newSave();
-  try { const o = JSON.parse(localStorage.getItem(KEY) ?? '{}'); if (o.unlocked !== undefined && !o.v) { o.unlocked = moveUnlocked(o.unlocked); o.seen = false; o.v = 2; } if (o.lang === 'en') o.picked = true; /* German was the default, so English was a choice */ Object.assign(s, o); } catch { /* storage may be blocked */ }
+  try { const o = JSON.parse(localStorage.getItem(KEY) ?? '{}'); if (o.unlocked !== undefined && !o.v) { o.unlocked = moveUnlocked(o.unlocked); o.seen = false; o.v = 2; } if (o.v === 2) { o.unlocked = moveUnlocked2(o.unlocked ?? 0); o.v = 3; } if (o.lang === 'en') o.picked = true; /* German was the default, so English was a choice */ Object.assign(s, o); } catch { /* storage may be blocked */ }
   if (!s.picked) s.lang = browserLang(navigator.languages ?? [navigator.language]); return s;
 }
 export function writeSave(s: Save) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* fine without */ } }
 
 // ------------------------------------------------------------- the save game as a code to take along
 /** Levels by number in the code. Only ever add new ones at the end, or old codes point to the wrong level. */
-export const IDS = ['bar1', 'bar2', 'bar3', 'bar4', 'cel1', 'cel2', 'cel3', 'dis1', 'dis2', 'dis3', 'dis4', 'roof1', 'roof2', 'roof3'];
+export const IDS = ['bar1', 'bar2', 'bar3', 'bar4', 'cel1', 'cel2', 'cel3', 'dis1', 'dis2', 'dis3', 'dis4', 'roof1', 'roof2', 'roof3', 'cel4'];
 const MARK = 'LM1-', int = (v: number, m: number) => Math.min(m, Math.max(0, Math.round(v) || 0));
 const sum = (b: number[]) => { let c = 0xffff; for (const x of b) { c ^= x << 8; for (let i = 0; i < 8; i++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xffff : (c << 1) & 0xffff; } return c; };
 

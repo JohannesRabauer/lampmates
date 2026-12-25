@@ -39,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix: # one runner per chapter, all at the same time
-        levels: [bar1 bar2 bar3 bar4, cel1 cel2 cel3, dis1 dis2 dis3 dis4, roof1 roof2 roof3]
+        levels: [bar1 bar2 bar3 bar4, cel1 cel2 cel3 cel4, dis1 dis2 dis3 dis4, roof1 roof2 roof3]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

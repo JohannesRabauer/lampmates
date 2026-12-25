@@ -1,6 +1,6 @@
 import { Builder, T, type LevelDef } from '../level';
 
-// Chapter 1: the bar. Teaches one move at a time, then asks for two at once.
+// Chapter 1: the bar. Teaches about three moves per level: jump, climb, heavy. Then helping each other, ceilings, sliding. Then melting together.
 function lastOrders(): LevelDef {
   const b = new Builder(124, 24); b.spawn = [[5, 5], [7.2, 5]];
   b.rect(0, 0, 2, 24).run(16).say(7, 4, 0, 'We are out! Roll with me.').sparks(11, 4, 4);
@@ -8,15 +8,13 @@ function lastOrders(): LevelDef {
   b.sparks(20, 9, 3).gap(3).run(6).sparks(26, 9, 3, 1.4, 0, 0.4).leg(2, 34, 7);
   b.rise(5).run(12).say(33, 7, 0, 'Too tall? Hold Stick ({stick}) and push into the wall. We climb.').sparks(37, 12, 6).leg(2, 41, 12, { hold: { stick: true } });
   b.rect(39, 15, 5, 1).add({ t: 'record', x: 41.5, y: 16.9 });
-  b.gap(9, 2).rect(44, 17, 15, 2).say(45, 12, 1, 'No floor. The ceiling is fine too.', 2.6).sparks(48.5, 15.6, 5, 1.4).leg(2, 57, 12);
+  b.run(3).gap(4, 2).run(2).sparks(46.5, 14, 5, 1.1, 0, 0.6).leg(2, 57, 12);
   b.run(9).add({ t: 'lamp', x: 60, y: 12 }).say(60, 12, 0, 'Warm lamps bring us back if we go cold.', 2.4);
   b.g = 3; b.run(13).rect(64, 10, 9, 1, T.CRUMBLE).rect(73, 6, 4, 9).say(66, 12, 1, 'This board is rotten. Jump, then go heavy ({heavy}).', 2.6).leg(2, 68, 12, { r: 1.6 }).leg(2, 68, 4, { hold: { heavy: true } });
   b.sparks(66, 4, 4).add({ t: 'record', x: 65.2, y: 8.2 });
-  b.run(3).down(1).run(14, T.GLASS).say(78, 4, 0, 'Glass! Go slick ({slick}) and slide.', 2.6).sparks(84, 3, 5, 1.8);
-  b.gap(5).run(9).leg(2, 103, 3, { hold: { slick: true } }).sparks(95, 5, 4, 1.4, 0, 0.6);
-  // too high and too smooth for one blob: fuse, stand the big ball up, split
-  b.rise(5).run(15).rect(109, 2, 1, 5, T.GLASS).say(104, 3, 1, 'Too smooth to climb. But if we melt together and burst apart, one of us flies!', 3).add({ t: 'tip', x: 105.5, y: 4, r: 4.5 });
-  b.leg(2, 106.5, 3.2, { r: 1.5, act: 'fuse' }).leg(2, 107, 3.2, { r: 1.6, act: 'split' }).leg(2, 113, 8);
+  // the same three moves once more, now without help
+  b.run(3).down(1).run(7).gap(4, 1).run(4).gap(4, 1).run(9).sparks(87, 5, 4, 1.4, 0, 0.6).sparks(95, 5, 4, 1.4, 0, 0.6).leg(2, 103, 3);
+  b.rise(5).run(15).leg(2, 113, 8, { hold: { stick: true } });
   b.rect(112, 12, 5, 1).add({ t: 'record', x: 114.5, y: 13.8 }, { t: 'goal', x: 119, y: 7 }).leg(2, 119, 8);
   return b.build('bar1', 'Last Orders', 0, 75);
 }
@@ -28,13 +26,12 @@ function bottleNeck(): LevelDef {
   b.run(9).add({ t: 'plate', x: 20, y: 3, w: 2.4, need: 10, sig: 'a', latch: true }).leg(0, 9, 4, { sig: 'a' }).leg(1, 20, 4, { act: 'call' });
   b.run(16).add({ t: 'chill', x: 28, y: 3.6, x1: 37 }).say(24, 4, 0, 'Ice cubes. Land on them heavy.', 3).sparks(28, 6, 6, 1.6, 0, 0.6).rect(30, 7, 5, 1).add({ t: 'record', x: 32.5, y: 8.8 });
   b.up(5).run(5).add({ t: 'lamp', x: 46.6, y: 9 }).leg(2, 47, 9);
-  b.rect(49, 11, 7, 13).gap(13, 1).say(47.5, 9, 1, 'Both hold Stick ({stick}) and touch: a wax strand! One hangs on, one swings.', 2.4).add({ t: 'record', x: 57, y: 4 }).sparks(58, 7, 3, 1.3, -0.4);
-  b.leg(0, 55, 10.1, { hold: { stick: true }, r: 0.9 }).leg(1, 64, 8, { hold: { stick: true }, other: { stick: true }, r: 1.6, act: 'call' });
-  b.g = 7; b.run(5).gap(12).add({ t: 'mover', x: 70.5, y: 6.6, w: 3.6, h: 0.6, dx: 7, dy: 0, period: 6 }).sparks(71, 9, 5, 1.6, 0, 0.5);
+  b.rect(49, 13, 15, 11).gap(11, 1).say(47.5, 9, 1, 'No floor. The ceiling is fine too.', 2.6).add({ t: 'record', x: 57, y: 4 }).sparks(51, 11.6, 5, 1.5).leg(2, 64, 8);
+  b.g = 7; b.run(7).gap(12).add({ t: 'mover', x: 70.5, y: 6.6, w: 3.6, h: 0.6, dx: 7, dy: 0, period: 6 }).sparks(71, 9, 5, 1.6, 0, 0.5);
   b.run(18).add({ t: 'lamp', x: 82.5, y: 7 }).leg(2, 83, 8);
   b.rect(98, 0, 1, 7).rect(98, 11, 1, 13).add({ t: 'plate', x: 92, y: 7, w: 2.4, need: 28, sig: 'c', latch: true }, { t: 'door', x: 98.5, y: 9, w: 0.9, h: 4, dx: 0, dy: 3.9, sig: ['c'] }, { t: 'moth', x: 88, y: 12 });
   b.say(90, 8, 0, 'Three dots: too much for one light blob. Go heavy on it.', 2.6).leg(2, 92, 8, { sig: 'c', hold: { heavy: true } });
-  b.x = 99; b.run(4).rise(-3).run(5).gap(4, 1).run(16).add({ t: 'chill', x: 115, y: 4.6, x1: 121, speed: 2.4 }, { t: 'record', x: 105, y: 11.4 }, { t: 'goal', x: 125, y: 4 }).rect(103, 9, 4, 1).sparks(108, 6, 4, 1.2, 0, 0.6).leg(2, 125, 5);
+  b.x = 99; b.run(2).down(3).run(10, T.GLASS).gap(6, 1).run(10).say(100, 8, 0, 'Glass! Go slick ({slick}) and slide.', 2.4).add({ t: 'record', x: 117, y: 8.2 }, { t: 'goal', x: 126, y: 4 }).sparks(105, 5, 5, 1.8).sparks(114.6, 6, 4, 1.4, 0, 0.6).leg(2, 121.5, 5, { hold: { slick: true }, r: 1.6 }).leg(2, 126, 5);
   return b.build('bar2', 'Bottle Neck', 0, 85);
 }
 

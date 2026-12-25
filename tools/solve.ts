@@ -131,15 +131,24 @@ export function clumsy(lv: LevelDef, seed: number, prefix: Input[][] = [], from 
   return { ok: to < lv.legs.length || s.done, time: s.t - prefix.length * DT, deaths: s.deaths + falls - born, per, leg: lv.legs.length, at: [s.pl[0].cx, s.pl[0].cy] };
 }
 
-/** Beats the two smaller bosses with simple rules and human reaction time. */
+/** Beats the three smaller bosses with simple rules and human reaction time. */
 export function fightSmall(lv: LevelDef, secs = 150, solo?: Solo): Result {
-  const t0 = Date.now(), s = new Sim(lv), frames: Input[][] = [], e = s.ents[s.boss], d = e.d as Extract<(typeof e)['d'], { t: 'boss' }>, g = lv.ents.find((q) => q.t === 'goal')!; let hurt = 0, last = 0, seen = 0;
+  const t0 = Date.now(), s = new Sim(lv), frames: Input[][] = [], e = s.ents[s.boss], d = e.d as Extract<(typeof e)['d'], { t: 'boss' }>, g = lv.ents.find((q) => q.t === 'goal')!; let hurt = 0, last = 0, seen = 0, rise = 0;
   for (let k = 0; k < secs * 60 && !s.done && !s.failed; k++) {
     const P = s.pl[solo?.active ?? 0], b = s.bodies[e.body], o = noInput(), other = noInput(), dx = b.x - P.cx; if (e.s !== last) { last = e.s; seen = 0; } seen += DT; const st = seen < 0.25 ? -1 : e.s, side = Math.sign(-dx) || 1;
-    if (e.dead) for (const [q, i] of [[P, o], [s.pl[1], other]] as const) { i.x = Math.abs(g.x - q.cx) > 1 ? Math.sign(g.x - q.cx) : 0; i.expand = Math.abs(q.vx) < 1 && Math.floor(s.t * 3) % 2 === 0; }
-    else if (st === 3 && !e.on) { if (P.cy > b.y + b.hh + 1.5 || (P.inp.heavy && P.vy < -1)) { o.x = Math.abs(dx) > 0.5 ? Math.sign(dx) : 0; o.heavy = Math.abs(dx) < b.hw + 0.3 && P.vy < 1; } else { o.x = Math.sign(dx); o.expand = (Math.abs(dx) < b.hw + 2.9 || s.ents.some((c) => c.d.t === 'cube' && !c.dead && Math.abs(c.x - P.cx) < 2.4 && c.y < P.cy + 1)) && !(P.inp.expand && P.cnt > 0); } }
+    if (e.dead) for (const [q, i] of [[P, o], [s.pl[1], other]] as const) { i.x = Math.abs(g.x - q.cx) > 1 ? Math.sign(g.x - q.cx) : 0; i.expand = (Math.abs(q.vx) < 1 || s.inOil(q.cx, q.cy)) && Math.floor(s.t * 3) % 2 === 0; }
+    else if (d.kind === 'air') {
+      // under the oil while it blows, then up from below
+      const X = st === 3 ? b.x : Math.max(d.x0, Math.min(d.x1, P.cx)), off = X - P.cx; o.x = Math.abs(off) > 0.5 ? Math.sign(off) : 0;
+      if (P.cx < d.x0 - 2) { o.x = 1; o.expand = P.cnt > 0 && Math.abs(P.vx) < 1; } else if (P.cx > d.x1 + 2) { o.x = -1; o.expand = P.cnt > 0 && Math.abs(P.vx) < 1; }
+      else if (st === 3 && !e.on && (P.cy < 4.2 || rise > 0) && Math.abs(off) < 1.3) { rise = rise > 0 ? rise - DT : 0.9; o.y = 1; o.expand = !P.inp.expand || rise > 0.2; } else { rise = 0; o.heavy = true; }
+    }
+    else if (d.kind === 'vac' && e.s < 2) {
+      if (st === 1) { o.x = side; o.stick = Math.abs(dx) > 4; } else if (st === 0) { const front = -dx * e.vx > 0, gap = Math.abs(dx) - b.hw, on = gap < 0.6 || (P.cy > b.y + 1.2 && gap < 2); o.x = on ? (P.cx < d.x0 + 3 ? 1 : P.cx > d.x1 - 3 ? -1 : side) : gap > 3.2 ? -side : gap < 1.1 && !front ? side : 0; o.expand = !on && front && gap < 1.65 && P.cnt > 0 && !P.inp.expand; }
+    }
+    else if (d.kind === 'ice' && st === 3 && !e.on) { if (P.cy > b.y + b.hh + 1.5 || (P.inp.heavy && P.vy < -1)) { o.x = Math.abs(dx) > 0.5 ? Math.sign(dx) : 0; o.heavy = Math.abs(dx) < b.hw + 0.3 && P.vy < 1; } else { o.x = Math.sign(dx); o.expand = (Math.abs(dx) < b.hw + 2.9 || s.ents.some((c) => c.d.t === 'cube' && !c.dead && Math.abs(c.x - P.cx) < 2.4 && c.y < P.cy + 1)) && !(P.inp.expand && P.cnt > 0); } }
     else if (d.kind === 'ice') { o.x = P.cx < d.x0 + 2 ? 1 : P.cx > d.x1 - 1 ? -1 : Math.abs(dx) < 5 ? side : 0; if (st === 1 && Math.abs(dx) < 3.6) o.x = P.cx < 12 ? 1 : P.cx > 28 ? -1 : side; for (const c of s.ents) if (c.d.t === 'cube' && !c.dead && Math.abs(c.x - P.cx) < 2.2 && c.y < P.cy + 1) o.expand = P.cnt > 0; }
-    else { if (st <= 1) { o.x = Math.abs(dx) < 6 ? side : 0; o.stick = Math.abs(dx) > 5; if (P.cx < 9) o.x = Math.abs(dx) > 4 ? 0 : -1; } if (e.s === 2 && Math.abs(dx) < 5.6 && Math.sign(dx) === -Math.sign(e.vx)) { o.expand = P.cnt > 0 || P.inp.expand; o.x = -e.vx; } }
+    else { if (e.s === 2 && Math.abs(dx) < 5.6 && Math.sign(dx) === -Math.sign(e.vx)) { o.expand = P.cnt > 0 || P.inp.expand; o.x = -e.vx; } }
     const hp = P.hp, f = solo ? solo.step(s, { ...o, swap: false }) : [o, other]; frames.push(f); s.step(f); hurt += Math.max(0, hp - P.hp) / 20;
   }
   return { ok: s.done, time: frames.length * DT, leg: 0, deaths: s.deaths, hurt, frames, at: `boss has ${e.v} hits left, failed ${s.failed}`, sparks: s.pl[0].sparks + s.pl[1].sparks, records: s.records, ms: Date.now() - t0, legTimes: [], stuckAt: [s.pl[0].cx, s.pl[0].cy] };
@@ -156,7 +165,9 @@ export function fightBoss(lv: LevelDef, secs = 150, solo?: Solo): Result {
     else if (st === 1 || st === 2) { o.x = P.cx < 8 ? 1 : P.cx > 36 ? -1 : -Math.sign(dx) || 1; if (e.s === 2 && b.y - d.floor < 4) o.expand = true; }
     else if (st === 3 && !e.on) { if (P.cy > b.y + 1.5) { o.x = Math.abs(dx) > 0.5 ? Math.sign(dx) : 0; o.heavy = Math.abs(dx) < 1.9 && P.vy < 1; } else { o.x = Math.sign(dx); o.expand = Math.abs(dx) < 4.6 && P.cnt > 0 || !P.inp.expand === false; } }
     else o.x = -Math.sign(dx);
-    const other = noInput(); if (e.dead) { other.x = Math.sign(22 - s.pl[1].cx); } const hp = P.hp; const f = solo ? solo.step(s, { ...o, swap: false }) : [o, other]; frames.push(f); s.step(f); hurt += Math.max(0, hp - P.hp) / 20;
+    // it takes both: melt together again after every hit. The partner comes along
+    let other = noInput(); const Q = s.pl[1 - (solo?.active ?? 0)]; if (e.dead) { other.x = Math.sign(22 - s.pl[1].cx); }
+    else if (s.fused) other = { ...o }; else { const q = P.cx - Q.cx; other.x = Math.abs(q) > 1.6 ? Math.sign(q) : 0; other.expand = o.expand; if (e.s !== 2) o.fuse = other.fuse = k % 40 < 3; } const hp = P.hp; const f = solo ? solo.step(s, { ...o, swap: false }) : [o, other]; frames.push(f); s.step(f); hurt += Math.max(0, hp - P.hp) / 20;
   }
   return { ok: s.done, time: frames.length * DT, leg: 0, deaths: s.deaths, hurt, frames, at: `boss has ${e.v} fuses left, failed ${s.failed}`, sparks: s.pl[0].sparks + s.pl[1].sparks, records: s.records, ms: Date.now() - t0, legTimes: [], stuckAt: [s.pl[0].cx, s.pl[0].cy] };
 }

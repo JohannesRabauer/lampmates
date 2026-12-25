@@ -3,7 +3,7 @@
 // MODE=alone (or two) CLUMSY=1 npx tsx tools/bosses.ts   a clumsy player: looks about a second ahead, reacts 0.17 s late and picks a random move about one time in five. About a minute
 import { spawn } from 'node:child_process'; import { cpus } from 'node:os'; import { fileURLToPath } from 'node:url';
 import { Solo } from '../src/game/solo'; import { CAMPAIGN } from '../src/sim/levels'; import { bossOf } from '../src/sim/level'; import { fightBoss, fightSmall } from './solve'; import { Sim, noInput, type Input } from '../src/sim/sim';
-const LAG = 10, ERR = 0.2, STEP = 14, MAX = 120, WALL = 50000, ACTS: Partial<Input>[] = [-1, 0, 1].flatMap((x) => [{ x }, { x, expand: true }, { x, heavy: true }, { x, stick: true }]);
+const LAG = 10, ERR = 0.2, STEP = 14, MAX = 120, WALL = 50000, ACTS: Partial<Input>[] = [-1, 0, 1].flatMap((x): Partial<Input>[] => [{ x }, { x, expand: true }, { x, heavy: true }, { x, stick: true }]).concat([{ fuse: true }, { y: 1, expand: true }]);
 
 function fight(id: string, solo: boolean, seed: number) {
   const lv = CAMPAIGN.find((l) => l.id === id)!, B = bossOf(lv.ents.find((e) => e.t === 'boss')!), goal = lv.ents.find((e) => e.t === 'goal')!; let s = new Sim(lv), c: Solo[] = solo ? [new Solo()] : [], rng = seed * 7919 + 1, tries = 1, hot = 0; const t0 = Date.now();
@@ -13,7 +13,10 @@ function fight(id: string, solo: boolean, seed: number) {
   const me = (k: Solo[], p: number) => (k.length ? k[0].active : p);
   const worth = (z: Sim, k: Solo[], p: number) => {
     const P = z.pl[me(k, p)], e = z.ents[z.boss], b = z.bodies[e.body]; if (z.done) return -1e4; if (!P.alive) return 500; let v = -P.hp * 0.5 + e.v * 400; const dx = Math.abs(P.cx - b.x);
-    if (e.dead) return v + Math.abs(P.cx - goal.x) - 1000; if (e.s === 3 && !e.on) v += dx * 2 + Math.max(0, b.y + B.hh + 2 - P.cy) * 1.5; else v += Math.abs(dx - 5) + (P.cx < 5 || P.cx > lv.w - 5 ? 2 : 0); return v;
+    if (e.dead) return v + Math.abs(P.cx - goal.x) - 1000; const kind = e.d.t === 'boss' ? e.d.kind : undefined, Q = z.pl[1 - me(k, p)], gap = dx - B.hw;
+    if (kind === 'air') return v + (e.s === 3 && !e.on ? dx * 1.5 + (P.vy > 3 && dx < 2 ? -Math.min(P.cy, 10) * 2 : P.cy * 0.8) : Math.max(0, P.cy - 5) + Math.abs(dx - 2) * 0.3 + (P.cx < 10 || P.cx > 34 ? Math.abs(P.cx - 22) : 0));
+    if (kind === 'vac' && e.s === 0) return v + ((P.cx - b.x) * e.vx > 0 ? Math.abs(gap - 1.9) * 1.5 : 8) + (P.cy > b.y + 1.6 ? 2 : 0);
+    if (!kind && !z.fused) v += Math.hypot(P.cx - Q.cx, P.cy - Q.cy) * 2 + 25; if (e.s === 3 && !e.on) v += dx * 2 + Math.max(0, b.y + B.hh + 2 - P.cy) * 1.5; else v += Math.abs(dx - 5) + (P.cx < 5 || P.cx > lv.w - 5 ? 2 : 0); return v;
   };
   const act: Partial<Input>[] = [{}, {}], next: Partial<Input>[] = [{}, {}];
   while (!s.done && s.t < MAX && Date.now() - t0 < WALL) {
@@ -28,10 +31,10 @@ function fight(id: string, solo: boolean, seed: number) {
 }
 const a = process.argv.slice(2), N = +(process.env.N ?? 4);
 if (a[0] === '--one') { console.log(JSON.stringify(fight(a[1], a[2] === 'alone', +a[3]))); process.exit(); }
-const modes = process.env.MODE ? [process.env.MODE] : ['alone', 'two'], ids = a.length ? a : ['bar4', 'dis4', 'roof3'], jobs = ids.flatMap((i) => modes.flatMap((m) => Array.from({ length: N }, (_, k) => [i, m, String(k + 1)]))).sort((x, y) => (x[1] < y[1] ? 1 : -1)), out: Record<string, ReturnType<typeof fight>[]> = {}, file = fileURLToPath(import.meta.url);
+const modes = process.env.MODE ? [process.env.MODE] : ['alone', 'two'], ids = a.length ? a : ['bar4', 'cel4', 'dis4', 'roof3'], jobs = ids.flatMap((i) => modes.flatMap((m) => Array.from({ length: N }, (_, k) => [i, m, String(k + 1)]))).sort((x, y) => (x[1] < y[1] ? 1 : -1)), out: Record<string, ReturnType<typeof fight>[]> = {}, file = fileURLToPath(import.meta.url);
 if (!process.env.CLUMSY) {
   for (const id of ids) for (const m of modes) {
-    const lv = CAMPAIGN.find((l) => l.id === id)!, r = Array.from({ length: 10 }, (_, k) => { const at = { ...lv, spawn: (id === 'roof3' ? [[6 + k * 0.22, 5], [9 + k * 0.3, 5]] : [[3 + k * 0.22, 7], [3.2 + k * 0.1, 9]]) as [number, number][] }, c = m === 'alone' ? new Solo() : undefined; return id === 'roof3' ? fightBoss(at, 200, c) : fightSmall(at, 200, c); }), av = (f: (q: (typeof r)[0]) => number) => (r.reduce((x, q) => x + f(q), 0) / r.length).toFixed(1);
+    const lv = CAMPAIGN.find((l) => l.id === id)!, r = Array.from({ length: 10 }, (_, k) => { const at = { ...lv, spawn: (id === 'roof3' ? [[6 + k * 0.22, 5], [9 + k * 0.3, 5]] : id === 'cel4' ? [[3.4 + k * 0.1, 9], [5.6 + k * 0.2, 9]] : [[3 + k * 0.22, 7], [3.2 + k * 0.1, 9]]) as [number, number][] }, c = m === 'alone' ? new Solo() : undefined; return id === 'roof3' ? fightBoss(at, 200, c) : fightSmall(at, 200, c); }), av = (f: (q: (typeof r)[0]) => number) => (r.reduce((x, q) => x + f(q), 0) / r.length).toFixed(1);
     console.log(`${id.padEnd(6)} ${m.padEnd(6)} won ${r.filter((q) => q.ok).length}/10  ${av((q) => q.time)}s  hits taken ${av((q) => q.hurt)}  went cold ${av((q) => q.deaths)}`);
   }
   process.exit();

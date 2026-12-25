@@ -116,10 +116,12 @@ export class Game {
   event(e: import('../sim/sim').Ev) {
     if (this.state === 'title' && e.t !== 'swim') { if (e.t === 'land') return; } this.r.event(e); if (this.state !== 'title') this.a.event(e);
     if (e.t === 'say') this.queue.push({ who: e.p, text: this.fill(t((this.mode === 'solo' && ALONE[e.s!]) || e.s!)), at: [e.x, e.y] }); if (e.t === 'bosshit' || e.t === 'bossdead') this.slow = e.t === 'bossdead' ? 1.2 : 0.35;
-    if (e.t === 'bossdead') { const d = this.sim.ents[this.sim.boss].d, k = d.t === 'boss' ? d.kind : undefined; this.queue.push({ who: 2, text: k === 'ice' ? t('Fine. No ice, then. The chute is behind me.') : k === 'vac' ? t('Bag full. Nobody ever gets wax out of a carpet anyway.') : t('I was only ever told to keep the light on. Nobody said it could be warm.') }); }
+    if (e.t === 'tooLight' && this.sim.t - this.light > 9) { this.light = this.sim.t; this.queue.push({ who: e.p, text: t('Too light alone. We have to melt together!'), at: [e.x, e.y] }); }
+    if (e.t === 'bossdead') { const d = this.sim.ents[this.sim.boss].d, k = d.t === 'boss' ? d.kind : undefined; this.queue.push({ who: 2, text: k === 'ice' ? t('Fine. No ice, then. The chute is behind me.') : k === 'air' ? t('Do what you like. I was only rented for the summer anyway.') : k === 'vac' ? t('Bag full. Nobody ever gets wax out of a carpet anyway.') : t('I was only ever told to keep the light on. Nobody said it could be warm.') }); }
     if (['hurt', 'split', 'slam', 'cold', 'boing', 'bosshit', 'thud', 'crash', 'ignite'].includes(e.t)) if (!this.net || e.p < 0 || e.p === this.net.me) this.inp.rumble(this.mode === 'coop' && !this.net && e.p >= 0 ? this.seats[e.p] : null, e.t === 'boing' ? 0.3 : 0.75, 160);
   }
 
+  private light = -99; // when a blob last said that it is too light
   camera(dt: number) {
     const s = this.sim, lv = this.lv, asp = innerWidth / innerHeight; let x: number, y: number, hh: number; const base = Math.max(7.2, 9.4 / asp), P = s.pl;
     if (this.state === 'title') { const side = rtl() ? -1 : 1; hh = asp > 1.1 ? 11 : 15; x = asp > 1.1 ? 9 - side * hh * asp * 0.46 : 9; y = asp > 1.1 ? 8 : 5; if (this.posing) { hh = asp > 1.1 ? 3.6 : 5.2; x = asp > 1.1 ? 9 - side * hh * asp * 0.36 : 9; y = asp > 1.1 ? 8 : 5.4; } }

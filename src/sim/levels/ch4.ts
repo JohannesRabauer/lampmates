@@ -8,7 +8,7 @@ function nightAir(): LevelDef {
   b.rise(6).run(5).rect(47, 5, 1, 8, T.GLASS).add({ t: 'crate', x: 41.5, y: 9.1, w: 2, h: 2 }, { t: 'moth', x: 46, y: 17 }, { t: 'tip', x: 44.5, y: 8, r: 3.4 }).leg(2, 44.5, 9, { act: 'fuse', r: 2 }).leg(2, 45.4, 9, { act: 'split', r: 1.8 }).leg(2, 50, 15, { r: 1.6 });
   b.gap(24).add({ t: 'mover', x: 55, y: 13.6, w: 4, h: 0.6, dx: 0, dy: 3.4, period: 5 }, { t: 'mover', x: 60.5, y: 16.6, w: 4, h: 0.6, dx: 5.5, dy: 0, period: 5, phase: 0.5 }, { t: 'spinner', x: 74.5, y: 18.6, w: 4, h: 0.6, speed: 1.3 }, { t: 'moth', x: 63, y: 24 }, { t: 'record', x: 70.5, y: 18.6 }).sparks(55, 20, 7, 2.6, -0.2).leg(2, 55, 17, { r: 1.8 }).leg(2, 62, 18, { r: 2.4 }).rect(69, 0, 3, 15).leg(2, 70.5, 16, { r: 1.5 });
   b.g = 13; b.run(10).add({ t: 'lamp', x: 79, y: 13 }).leg(2, 78, 14, { act: 'wait', secs: 0.9, r: 1.3 });
-  b.rect(85, 16, 6, 20).gap(13).leg(0, 83, 14, { other: { heavy: true }, r: 1.4 }).leg(0, 86.5, 15.2, { hold: { stick: true }, other: { heavy: true }, r: 1 }).leg(0, 90, 15.1, { hold: { stick: true }, other: { heavy: true }, r: 0.9 }).leg(1, 88, 15, { hold: { stick: true }, other: { stick: true }, r: 1.3 }).leg(1, 100.6, 13, { hold: { stick: true }, other: { stick: true }, r: 1.7, act: 'call' }).add({ t: 'record', x: 91.6, y: 12.4 }).sparks(92, 11, 4, 1.4, 0.3);
+  b.rect(85, 16, 6, 20).gap(13).rect(96, 0, 2, 12).leg(0, 83, 14, { other: { heavy: true }, r: 1.4 }).leg(0, 86.5, 15.2, { hold: { stick: true }, other: { heavy: true }, r: 1 }).leg(0, 90, 15.1, { hold: { stick: true }, other: { heavy: true }, r: 0.9 }).leg(1, 88, 15, { hold: { stick: true }, other: { stick: true }, r: 1.3 }).leg(1, 98.8, 13, { hold: { stick: true }, other: { stick: true }, r: 1.7, act: 'call' }).add({ t: 'record', x: 91.6, y: 12.4 }).sparks(91.6, 11, 3, 1.4, 0.3);
   b.g = 12; b.run(9).add({ t: 'lamp', x: 101.3, y: 12 }, { t: 'chill', x: 104, y: 12.6, x1: 106.8, speed: 2 });
   b.gap(12).add({ t: 'fan', x: 112, y: 0, w: 13, h: 17, ax: 3, ay: 33 }, { t: 'beam', x: 112, y: 28, ang: -Math.PI / 2, amp: 0.7, period: 5, len: 17, half: 0.15 }).sparks(108, 16, 5, 1.8, 0, 0.4).rise(5).run(22).rect(120, 8, 1, 8, T.GLASS).leg(2, 121, 18, { r: 1.6 });
   b.add({ t: 'chill', x: 124, y: 17.6, x1: 133, speed: 3 }, { t: 'moth', x: 130, y: 23 }, { t: 'record', x: 128, y: 21.3 }, { t: 'goal', x: 137, y: 17 }).rect(126, 19, 4, 1).leg(2, 137, 18);
@@ -34,7 +34,7 @@ function highVoltage(): LevelDef {
 function frost(): LevelDef {
   const b = new Builder(44, 24); b.spawn = [[6, 5], [8.2, 5]]; b.g = 4; b.rect(0, 0, 2, 24).rect(42, 0, 2, 24).run(44);
   b.rect(2, 8, 5, 1).rect(37, 8, 5, 1).add({ t: 'lamp', x: 4, y: 4 }, { t: 'lamp', x: 40, y: 4 }, { t: 'boss', x: 22, y: 13, x0: 6, x1: 38, floor: 4 }, { t: 'goal', x: 22, y: 4 });
-  b.say(6, 5, 2, 'TWO HEAT SOURCES. PLEASE SWITCH OFF.', 6).say(8, 5, 0, 'It drops when we are under it. Dodge, get on top, and go heavy on the orange fuse!', 6).add({ t: 'record', x: 4, y: 10 }, { t: 'record', x: 38, y: 7.8 }, { t: 'record', x: 22, y: 9 }).sparks(12, 6, 11, 2);
+  b.say(6, 5, 2, 'TWO HEAT SOURCES. PLEASE SWITCH OFF.', 6).say(8, 5, 0, 'It drops when we are under it. Alone we are too light. Melt together ({fuse}), get on top and go heavy ({heavy})!', 6).add({ t: 'record', x: 4, y: 10 }, { t: 'record', x: 38, y: 7.8 }, { t: 'record', x: 22, y: 9 }).sparks(12, 6, 11, 2);
   return b.build('roof3', 'Frost', 3, 120);
 }
 export const ch4 = [nightAir(), highVoltage(), frost()];
