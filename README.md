@@ -42,7 +42,7 @@ Your bodies are the co-op moves. Every clip here is real gameplay.
 </tr>
 </table>
 
-## Four worlds, 14 levels
+## Four worlds, 15 levels
 
 <table>
 <tr>
@@ -57,13 +57,16 @@ Your bodies are the co-op moves. Every clip here is real gameplay.
 
 Each level hides three records and has a gold time to beat.
 
-## Three bosses
+## Four bosses, four ways to win
 
 <table>
 <tr>
-<td width="33%" valign="top"><img src="docs/media/boss-ice.webp" alt="A blob jumps on the open lid of an angry ice machine" width="100%"><br><b>The ice machine</b><br>It gets hot when it spits. Wait for the lid to open.</td>
-<td width="33%" valign="top"><img src="docs/media/boss-vacuum.webp" alt="A vacuum cleaner with angry eyes sucks in a blob" width="100%"><br><b>The vacuum</b><br>It wants every crumb, and you are a crumb. Hold on tight!</td>
-<td width="33%" valign="top"><img src="docs/media/boss-frost.webp" alt="The floodlight Frost hangs over the roof on a cable" width="100%"><br><b>Frost</b><br>It drops when you are below it. Dodge, then climb on top.</td>
+<td width="50%" valign="top"><img src="docs/media/boss-ice.webp" alt="A blob jumps on the open lid of an angry ice machine" width="100%"><br><b>The ice machine</b><br>It gets hot when it spits. Then its lid opens: drop onto it, heavy.</td>
+<td width="50%" valign="top"><img src="docs/media/boss-air.webp" alt="A blob shoots up out of the oil at a glowing air conditioner" width="100%"><br><b>The air conditioner</b><br>Its cold cannot get into the oil. Dive, then shoot up from below.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/media/boss-vacuum.webp" alt="A vacuum cleaner with angry eyes sucks in a blob" width="100%"><br><b>The vacuum</b><br>It wants every crumb, and you are a crumb. Puff up in its nozzle!</td>
+<td width="50%" valign="top"><img src="docs/media/boss-frost.webp" alt="The floodlight Frost hangs over the roof on a cable" width="100%"><br><b>Frost</b><br>One of you is too light for it. Dodge, melt together, and land on top.</td>
 </tr>
 </table>
 
@@ -132,9 +135,10 @@ Then open http://localhost:5199. `npm run build` puts a static site into `dist/`
 | Command | What it does |
 |---|---|
 | `npm test` | physics, solo control, versus and level tests |
-| `npm run playthrough` | an automatic player finishes all 14 levels using only button presses |
+| `npm run playthrough` | an automatic player finishes all 15 levels using only button presses |
 | `npm run solo-check` | the same for one person alone, with the partner that follows |
 | `npm run difficulty` | a slow, clumsy player tries every section, to find unfair spots (run `playthrough` first) |
+| `npm run boss-check` | fights every boss many times, alone and for two |
 | `npm run records-check` | searches a way to each hidden record (run `playthrough` first, takes a few minutes) |
 | `npm run versus-check` | CPU against CPU in every arena |
 
