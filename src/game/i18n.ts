@@ -64,6 +64,7 @@ export const DE: Record<string, string> = {
   'I will hold the plate. You go.': 'Ich halte die Platte. Geh du.',
   'Stand on the plate and switch ({swap}). The one who stays holds the door open and follows later.': 'Stell dich auf die Platte und wechsle ({swap}). Wer stehen bleibt, hält die Tür auf und kommt später nach.',
   'Hang on to the ceiling ({stick}). Fetch your partner (hold {call}), switch ({swap}) and swing across!': 'Halt dich an der Decke fest ({stick}). Hol deinen Partner (halte {call}), wechsle ({swap}) und schwing rüber!',
+  'There is a plate down there. Dive onto it, keep holding Heavy ({heavy}) and switch ({swap}). The one who stays holds it down.': 'Da unten ist eine Platte. Tauch darauf, halte Schwer ({heavy}) gedrückt und wechsle ({swap}). Wer bleibt, drückt sie weiter runter.',
   'When you play alone, the other blob follows you by itself and cannot be hurt. If you go cold, you carry on as the other one.': 'Wenn du allein spielst, folgt dir der andere Klecks von selbst und kann nicht verletzt werden. Kühlst du aus, machst du als der andere weiter.',
   'Ice cubes. Land on them heavy.': 'Eiswürfel. Lande schwer auf ihnen.',
   'Both hold Stick ({stick}) and touch: a wax strand! One hangs on, one swings.': 'Beide halten Kleben ({stick}) und berühren sich: ein Wachsfaden! Einer hält fest, einer schwingt.',

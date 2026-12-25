@@ -22,6 +22,7 @@ export function findTips(lv: LevelDef): Tip[] {
 export const ALONE: Record<string, string> = {
   'I will hold the plate. You go.': 'Stand on the plate and switch ({swap}). The one who stays holds the door open and follows later.',
   'Both hold Stick ({stick}) and touch: a wax strand! One hangs on, one swings.': 'Hang on to the ceiling ({stick}). Fetch your partner (hold {call}), switch ({swap}) and swing across!',
+  'There is a plate down there. One dives and stays heavy, one goes ahead.': 'There is a plate down there. Dive onto it, keep holding Heavy ({heavy}) and switch ({swap}). The one who stays holds it down.',
 };
 /** The nearest tip that still matters. Both have to be around, or there is nobody to fuse with. */
 export function tipNow(tips: Tip[], s: Sim): Tip | null {

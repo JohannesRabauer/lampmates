@@ -153,6 +153,7 @@ const texts: Record<string, string> = {
   "I will hold the plate. You go.": "سأثبّت اللوح. اذهب أنت.",
   "Stand on the plate and switch ({swap}). The one who stays holds the door open and follows later.": "قف على اللوح ثم بدّل القطرة ({swap}). من يبقى يُبقي الباب مفتوحًا ثم يلحق بك لاحقًا.",
   "Hang on to the ceiling ({stick}). Fetch your partner (hold {call}), switch ({swap}) and swing across!": "تمسّك بالسقف ({stick}). استدعِ شريكك (اضغط مطولًا {call})، ثم بدّل القطرة ({swap}) وتأرجح إلى الجهة الأخرى!",
+  "There is a plate down there. Dive onto it, keep holding Heavy ({heavy}) and switch ({swap}). The one who stays holds it down.": "هناك لوح ضغط في الأسفل. اغطس إليه، واستمر في الضغط على «ثقيل» ({heavy})، ثم بدّل القطرة ({swap}). التي تبقى ستُبقيه مضغوطًا.",
   "When you play alone, the other blob follows you by itself and cannot be hurt. If you go cold, you carry on as the other one.": "عندما تلعب وحدك، تتبعك القطرة الأخرى من تلقاء نفسها ولا يمكن أن تتأذى. وإذا بردت أنت، تكمل اللعب بالأخرى.",
   "Ice cubes. Land on them heavy.": "مكعبات ثلج. اهبط عليها بكل ثقلك.",
   "Both hold Stick ({stick}) and touch: a wax strand! One hangs on, one swings.": "لنضغط «التصاق» ({stick}) معًا ونتلامس: خيط شمع! أحدنا يتمسك والآخر يتأرجح.",

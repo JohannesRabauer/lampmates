@@ -940,7 +940,7 @@ export class Sim {
       } else {
         const z = this.zoneAt(); const inn = this.pl.map((P) => P.alive && Math.hypot(P.cx - z[0], P.cy - z[1]) < 2.6);
         for (let p = 0; p < 2; p++) if (inn[p] && !inn[1 - p]) this.score[p] += DT;
-        if (this.t - this.zone > 12) { this.zone = this.t; this.rng2++; this.emit('lamp', z[0], z[1]); }
+        if (this.t - this.zone > 12) { this.zone = this.t; this.rng2++; this.emit('lamp', ...this.zoneAt()); }
       }
       if (this.clock <= 0) { if (Math.floor(this.score[0]) === Math.floor(this.score[1])) this.clock = 10; else { this.clock = 0; this.done = true; this.emit('goal', w / 2, 8); } }
     }

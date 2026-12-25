@@ -153,6 +153,7 @@ const texts: Record<string, string> = {
   "I will hold the plate. You go.": "Yo sujeto la placa. Ve tú.",
   "Stand on the plate and switch ({swap}). The one who stays holds the door open and follows later.": "Ponte sobre la placa y cambia de gota ({swap}). La que se queda mantiene la puerta abierta y te sigue después.",
   "Hang on to the ceiling ({stick}). Fetch your partner (hold {call}), switch ({swap}) and swing across!": "Agárrate al techo ({stick}). Trae a tu pareja (mantén {call}), cambia de gota ({swap}) y ¡balancéate hasta el otro lado!",
+  "There is a plate down there. Dive onto it, keep holding Heavy ({heavy}) and switch ({swap}). The one who stays holds it down.": "Hay una placa ahí abajo. Bucea hasta ella, mantén Pesado ({heavy}) y cambia de gota ({swap}). La que se queda la mantiene pulsada.",
   "When you play alone, the other blob follows you by itself and cannot be hurt. If you go cold, you carry on as the other one.": "Cuando juegas en solitario, la otra gota te sigue sola y nadie puede hacerle daño. Si te enfrías, continúas con la otra.",
   "Ice cubes. Land on them heavy.": "Cubitos de hielo. Cáeles encima con todo tu peso.",
   "Both hold Stick ({stick}) and touch: a wax strand! One hangs on, one swings.": "Si las dos mantenemos Pegarse ({stick}) y nos tocamos: ¡un hilo de cera! Una se agarra y la otra se balancea.",

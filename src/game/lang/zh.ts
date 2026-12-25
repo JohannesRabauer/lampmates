@@ -153,6 +153,7 @@ const texts: Record<string, string> = {
   "I will hold the plate. You go.": "我压住压板，你先走。",
   "Stand on the plate and switch ({swap}). The one who stays holds the door open and follows later.": "站上压板，然后切换（{swap}）。留下的那个会撑住门，之后自己跟上来。",
   "Hang on to the ceiling ({stick}). Fetch your partner (hold {call}), switch ({swap}) and swing across!": "粘在天花板上（{stick}）。叫来伙伴（按住 {call}），切换（{swap}），然后荡过去！",
+  "There is a plate down there. Dive onto it, keep holding Heavy ({heavy}) and switch ({swap}). The one who stays holds it down.": "下面有一块压板。潜到上面，一直按住“变重”（{heavy}），然后切换（{swap}）。留下的那个会压住它。",
   "When you play alone, the other blob follows you by itself and cannot be hurt. If you go cold, you carry on as the other one.": "单人游戏时，另一个蜡团会自己跟着你，而且不会受伤。如果你冷却了，就换成另一个继续。",
   "Ice cubes. Land on them heavy.": "冰块。变重砸上去。",
   "Both hold Stick ({stick}) and touch: a wax strand! One hangs on, one swings.": "两个都按住“粘住”（{stick}）并碰在一起：一根蜡丝！一个抓牢，一个荡过去。",

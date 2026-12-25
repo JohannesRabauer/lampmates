@@ -29,7 +29,7 @@ export class Game {
   r = new Renderer(this.cv); a = new Audio(); ui = new UI(); inp = new InputHub(this.cv);
   sim = new Sim(TITLE); solo = new Solo(); bot: Bot | null = null; mode: Mode = 'solo'; seats: (Dev | null)[] = [null, null];
   state: 'title' | 'play' | 'pause' | 'over' = 'title'; idx = 0; lv: LevelDef = TITLE; cam: Cam = { x: 9, y: 8, hh: 8 }; time = 0; t = 0; acc = 0; last = 0; slow = 0; fade = 0; failT = 0; doneT = 0;
-  bubs: { el: HTMLElement; who: number; life: number }[] = []; queue: { who: number; text: string }[] = []; 
+  bubs: { el: HTMLElement; who: number; life: number; age: number; at?: [number, number] }[] = []; queue: { who: number; text: string; at?: [number, number] }[] = []; 
   down = new Set<string>(); tips: ReturnType<typeof findTips> = []; tipEl = document.createElement('div'); tipKey = '';
   playback: Input[][] | null = null; frame = 0; joining: ((d: Dev) => void) | null = null; joinBack = () => {}; auto = 0;
 
@@ -79,7 +79,7 @@ export class Game {
     else if (this.playback) { ins = this.playback[this.frame] ?? [noInput(), noInput()]; }
     else if (this.state === 'over') ins = [noInput(), noInput()];
     else if (this.lv.versus) ins = [this.seats[0] && !this.bot ? this.inp.read(this.seats[0]) : this.inp.readAny(), this.bot ? this.bot.think(s) : this.inp.read(this.seats[1]!)];
-    else if (this.mode === 'coop') ins = [0, 1].map((p) => { const r = this.inp.read(this.seats[p]!); return { ...r, call: r.call || r.swap }; });
+    else if (this.mode === 'coop') ins = [0, 1].map((p) => { const r = this.inp.read(this.seats[p]!); this.still[p] = r.x || r.y || r.expand || r.stick || r.heavy || r.slick ? 0 : this.still[p] + DT; return { ...r, call: r.call || r.swap || this.lost(p) }; });
     else ins = this.solo.step(s, this.inp.readAny());
     this.frame++; this.inp.fresh.clear(); s.step(ins); for (const e of s.ev) this.event(e);
     if (this.state === 'play') {
@@ -98,9 +98,16 @@ export class Game {
   /** Title screen: the two float slowly around each other. No jumps here: a kick would throw them about. */
   drift(): Input[] { return drift(this.sim, this.t, this.posing); }
 
+  /** Together: seconds without a button, per player. */
+  still = [0, 0];
+  /** Two that are too far apart for one screen: the one who does not move comes over, or nobody would be in the picture. */
+  lost(p: number) { const [A, B] = this.sim.pl; return !this.sim.fused && this.still[p] > 1.5 && this.still[p] > this.still[1 - p] && (Math.abs(A.cx - B.cx) > (30 * innerWidth) / innerHeight - 3 || Math.abs(A.cy - B.cy) > 27); }
+  /** The first seat whose gamepad is gone. */
+  gone() { return this.mode === 'coop' && !this.playback ? this.seats.findIndex((d) => !!d?.startsWith('pad') && !this.inp.pads().some((p) => d === `pad${p.index}`)) : -1; }
+
   event(e: import('../sim/sim').Ev) {
     if (this.state === 'title' && e.t !== 'swim') { if (e.t === 'land') return; } this.r.event(e); if (this.state !== 'title') this.a.event(e);
-    if (e.t === 'say') this.queue.push({ who: e.p, text: this.fill(t((this.mode === 'solo' && ALONE[e.s!]) || e.s!)) }); if (e.t === 'bosshit' || e.t === 'bossdead') this.slow = e.t === 'bossdead' ? 1.2 : 0.35;
+    if (e.t === 'say') this.queue.push({ who: e.p, text: this.fill(t((this.mode === 'solo' && ALONE[e.s!]) || e.s!)), at: [e.x, e.y] }); if (e.t === 'bosshit' || e.t === 'bossdead') this.slow = e.t === 'bossdead' ? 1.2 : 0.35;
     if (e.t === 'bossdead') { const d = this.sim.ents[this.sim.boss].d, k = d.t === 'boss' ? d.kind : undefined; this.queue.push({ who: 2, text: k === 'ice' ? t('Fine. No ice, then. The chute is behind me.') : k === 'vac' ? t('Bag full. Nobody ever gets wax out of a carpet anyway.') : t('I was only ever told to keep the light on. Nobody said it could be warm.') }); }
     if (['hurt', 'split', 'slam', 'cold', 'boing', 'bosshit', 'thud', 'crash', 'ignite'].includes(e.t)) this.inp.rumble(this.mode === 'coop' && e.p >= 0 ? this.seats[e.p] : null, e.t === 'boing' ? 0.3 : 0.75, 160);
   }
@@ -114,7 +121,7 @@ export class Game {
       let x0 = Math.min(...A.map((p) => p.cx)), x1 = Math.max(...A.map((p) => p.cx)), y0 = Math.min(...A.map((p) => p.cy)), y1 = Math.max(...A.map((p) => p.cy));
       if (this.mode === 'solo' && !this.playback) { const o = P[1 - this.solo.active]; if (o.alive && Math.hypot(o.cx - x0, o.cy - y0) < 11) { x0 = Math.min(x0, o.cx * 0.6 + x0 * 0.4); x1 = Math.max(x1, o.cx * 0.6 + x1 * 0.4); y0 = Math.min(y0, o.cy * 0.6 + y0 * 0.4); y1 = Math.max(y1, o.cy * 0.6 + y1 * 0.4); } }
       const vx = A.reduce((a, p) => a + p.vx, 0) / A.length; hh = Math.min(15, Math.max(base, (x1 - x0) / 2 / asp + 3.6, (y1 - y0) / 2 + 4.2)); const boss = s.boss >= 0 && !s.ents[s.boss].dead; if (boss) hh = Math.max(hh, 8.6); const g = s.done ? lv.ents.find((e) => e.t === 'goal') : undefined; if (g) { x0 = x1 = g.x; y0 = y1 = g.y + 1.9; hh = Math.max(5.4, 6 / Math.max(asp, 0.8)); }
-      x = (x0 + x1) / 2 + (g ? 0 : Math.max(-2.4, Math.min(2.4, vx * 0.42))); y = (y0 + y1) / 2 + 1.1; const hw = hh * asp; x = lv.w > 2 * hw ? Math.max(hw, Math.min(lv.w - hw, x)) : lv.w / 2; y = Math.max(hh - 0.6, y);
+      x = (x0 + x1) / 2 + (g ? 0 : Math.max(-2.4, Math.min(2.4, vx * 0.42))); y = (y0 + y1) / 2 + 1.1; const hw = hh * asp; x = lv.w > 2 * hw ? Math.max(hw, Math.min(lv.w - hw, x)) : lv.w / 2; y = Math.max(hh - 0.6, y); if (asp < 0.8 && this.inp.last === 'touch') y = Math.min(y, (y0 + y1) / 2 - hh * 0.2); // an upright phone: play above the buttons, not under them
     }
     if (this.posing) this.posed = true; else if (Math.abs(this.cam.hh - hh) < 0.1 || this.state !== 'title') this.posed = false;
     const c = this.cam, k = this.state === 'title' && !this.posing && !this.posed ? 1 : 1 - Math.exp(-dt * 5.5); c.x += (x - c.x) * k; c.y += (y - c.y) * k; c.hh += (hh - c.hh) * (1 - Math.exp(-dt * 2.6));
@@ -155,7 +162,7 @@ export class Game {
   }
   pause(msg = '', lock = 250) {
     if (this.state !== 'play') return; this.state = 'pause'; this.inp.playing = false; this.a.muffle(true); this.inp.keys.clear();
-    this.ui.show(`<div class="panel"><h2>${t('Paused')}</h2>${msg ? `<p>${esc(msg)}</p>` : ''}<div class="menu"></div></div>`, 'mid dim', [{ label: t('Keep going'), go: () => this.resume() }, ...(this.lv.versus ? [] : [{ label: t('Back to last lamp'), go: () => { this.sim.revive(); this.solo.latch = noInput(); this.resume(); } }]), { label: t('Restart level'), go: () => this.begin(this.lv) }, { label: t('Controls'), go: () => this.help(() => { this.state = 'play'; this.pause(msg); }) }, { label: t('Settings'), go: () => this.settings(() => { this.state = 'play'; this.pause(msg); }) }, { label: t('Main menu'), go: () => this.toTitle() }], '.menu', () => this.resume(), 0, lock);
+    this.ui.show(`<div class="panel"><h2>${t('Paused')}</h2>${msg ? `<p>${esc(msg)}</p>` : ''}<div class="menu"></div></div>`, 'mid dim', [{ label: t('Keep going'), go: () => this.resume() }, ...(this.lv.versus ? [] : [{ label: t('Back to last lamp'), go: () => { this.sim.revive(); this.solo.reset(); this.resume(); } }]), { label: t('Restart level'), go: () => this.begin(this.lv) }, { label: t('Controls'), go: () => this.help(() => { this.state = 'play'; this.pause(msg); }) }, { label: t('Settings'), go: () => this.settings(() => { this.state = 'play'; this.pause(msg); }) }, { label: t('Main menu'), go: () => this.toTitle() }], '.menu', () => this.resume(), 0, lock);
   }
   resume() { this.ui.clear(); this.inp.fresh.clear(); this.state = 'play'; this.inp.playing = true; this.a.muffle(false); this.acc = 0; }
   toTitle() { this.state = 'title'; this.inp.playing = false; this.playback = null; if (this.lv !== TITLE) this.load(TITLE); this.titleMenu(); }
@@ -170,9 +177,9 @@ export class Game {
     const draw = () => {
       const seat = (p: number) => `<div class="seat p${p} ${this.seats[p] ? 'in' : ''}"><span class="wax"><i></i><i></i></span><b>${NAMES[p]}</b>${this.seats[p] ? esc(devName(this.seats[p]!)) : t('Press a button to join')}</div>`; const full = !!(this.seats[0] && this.seats[1]);
       this.ui.show(`<div class="panel"><h2>${esc(head)}</h2><div class="seats">${seat(0)}${seat(1)}</div><p>${t('Gamepad: press A. Keyboard: press Space for WASD, or Enter for the arrow keys. Mouse: click a seat.')}</p><div class="row"></div></div>`, 'mid dim', [{ label: t('Start'), go: () => { this.joining = null; done(); }, off: !full }, { label: t('Swap colours'), go: () => { this.seats.reverse(); draw(); }, off: !full }, { label: t('Back'), go: () => this.titleMenu(1) }], '.row', () => this.titleMenu(1));
-      this.ui.root.querySelectorAll<HTMLElement>('.seat').forEach((e) => (e.onpointerdown = () => take('mouse'))); if (full && !ready) ready = performance.now();
+      this.ui.root.querySelectorAll<HTMLElement>('.seat').forEach((e) => (e.onpointerdown = () => take('mouse', e.classList.contains('p1') ? 1 : 0))); if (full && !ready) ready = performance.now();
     };
-    const take = (d: Dev) => { if (this.seats.includes(d)) { if (this.seats[0] && this.seats[1] && performance.now() - ready > 250) this.ui.press(); return; } const p = this.seats[0] ? 1 : 0; if (this.seats[p]) return; this.seats[p] = d; this.a.event({ t: 'pop', x: 0, y: 0, p, v: 1 }); draw(); }; this.joining = take; draw();
+    const take = (d: Dev, want = 0) => { if (this.seats.includes(d)) { if (this.seats[0] && this.seats[1] && performance.now() - ready > 250) this.ui.press(); return; } const p = this.seats[want] ? 1 - want : want; if (this.seats[p]) return; this.seats[p] = d; this.a.event({ t: 'pop', x: 0, y: 0, p, v: 1 }); draw(); }; this.joining = take; draw();
   }
   /** Every level is a record in the rack, the colour of its label tells the side. */
   levelMenu() {
@@ -241,7 +248,9 @@ export class Game {
     if (m[e.code]) { e.preventDefault(); this.ui.move(...m[e.code]); } else if (e.code === 'Escape') this.ui.goBack(); else if (e.code === 'Tab') setTimeout(() => this.ui.mark());
   }
   pads() {
+    const q = this.gone(); if (q >= 0 && this.state === 'play') this.pause(t('Gamepad {0} disconnected. Plug it back in to go on.', +this.seats[q]!.slice(3) + 1), 900);
     for (const p of this.inp.pads()) for (const b of this.inp.padPresses(p.index)) {
+      const d = `pad${p.index}` as Dev; if (q >= 0 && this.state === 'pause' && !this.seats.includes(d)) this.seats[q] = d; // another gamepad takes the free seat
       if (this.state === 'play') { if (b === 9) this.pause(); continue; } if (!this.ui.open) continue;
       if (b === 0 || b === 9) { this.a.start(); if (this.joining) { const d = `pad${p.index}` as Dev; if (!this.seats.includes(d) && !(this.seats[0] && this.seats[1])) { this.joining(d); continue; } } this.ui.press(); } else if (b === 1) this.ui.goBack(); else if (b >= 12 && b <= 15) this.ui.move(b === 14 ? -1 : b === 15 ? 1 : 0, b === 12 ? -1 : b === 13 ? 1 : 0);
     }
@@ -257,10 +266,14 @@ export class Game {
     if (boss > 0) h += `<div class="boss">${Array.from({ length: bossOf(s.ents[s.boss].d).hits }, (_, i) => i + 1).map((i) => `<i class="${i > boss ? 'off' : ''}"></i>`).join('')}</div>`; if (lv.versus && s.serve > 0) h += `<div class="big" style="top:42%">${Math.ceil(s.serve)}</div>`; const keep = this.bannerEl; this.hud.innerHTML = h; if (keep) setTimeout(() => {}, 0); if (keep && !keep.dataset.done) { this.hud.append(keep); }
     if (keep && !keep.dataset.t) { keep.dataset.t = '1'; setTimeout(() => { keep.dataset.done = '1'; keep.remove(); }, 2100); }
   }
+  /** Are both far away from the place a hint is about? */
+  passed(at?: [number, number]) { return !!at && this.sim.boss < 0 && !this.sim.pl.some((P) => P.alive && Math.hypot(P.cx - at[0], P.cy - at[1]) < 14); }
   drawTalk(dt: number) {
     if (this.state !== 'play') { this.talk.hidden = true; return; } this.talk.hidden = false; const cur = this.bubs[0];
-    if (!cur && this.queue.length) { const q = this.queue.shift()!, el = document.createElement('div'); el.className = `bub w${q.who}`; el.textContent = q.text; this.talk.append(el); this.bubs.push({ el, who: q.who, life: 2 + q.text.length * 0.048 }); this.a.event({ t: 'say', x: 0, y: 0, p: q.who, v: 1 }); return; }
-    if (!cur) return; cur.life -= dt; if (cur.life <= 0) { cur.el.remove(); this.bubs.shift(); return; }
+    // whoever is quick must not get hints for places far behind
+    this.queue = this.queue.filter((q) => !this.passed(q.at)); if (cur && cur.age > 1.5 && this.passed(cur.at)) cur.life = 0;
+    if (!cur && this.queue.length) { const q = this.queue.shift()!, el = document.createElement('div'); el.className = `bub w${q.who}`; el.textContent = q.text; this.talk.append(el); this.bubs.push({ el, who: q.who, life: 2 + q.text.length * 0.048, age: 0, at: q.at }); this.a.event({ t: 'say', x: 0, y: 0, p: q.who, v: 1 }); return; }
+    if (!cur) return; cur.life -= dt; cur.age += dt; if (cur.life <= 0) { cur.el.remove(); this.bubs.shift(); return; }
     const w = cur.el.offsetWidth, hh = cur.el.offsetHeight; let x = innerWidth / 2, y = innerHeight * 0.2; if (cur.who < 2) { const P = this.sim.pl[cur.who], a = this.toScreen(P.cx, P.cy + 1.35); x = a.x; y = a.y; } else if (this.sim.boss >= 0) { const e = this.sim.ents[this.sim.boss], a = this.toScreen(e.x, e.y - 1.2); x = a.x; y = a.y + hh; }
     x = Math.max(w / 2 + 10, Math.min(innerWidth - w / 2 - 10, x)); y = Math.max(hh + 74, Math.min(innerHeight - 10, y)); cur.el.style.transform = `translate(${Math.round(x - w / 2)}px, ${Math.round(y - hh)}px)`;
   }
@@ -279,7 +292,7 @@ export class Game {
     const P = this.mode === 'solo' ? s.pl[this.solo.active] : null, over = swing && this.inp.last === 'touch', a = this.toScreen(P ? P.cx : (A.cx + B.cx) / 2, (P ? P.cy : Math.min(A.cy, B.cy)) + (over ? 1.1 : swing ? -3.4 : -1.5)), w = el.offsetWidth, x = Math.max(w / 2 + 10, Math.min(innerWidth - w / 2 - 10, a.x)), y = Math.max(80, Math.min(innerHeight - el.offsetHeight - 14, a.y - (over ? el.offsetHeight : 0))) /* the touch buttons are below */; el.style.transform = `translate(${Math.round(x - w / 2)}px, ${Math.round(y)}px)`;
   }
   touchUi() {
-    const T = this.inp.touch, el = this.touchEl; el.innerHTML = '<div class="pad"><div class="stk" style="left:110px;bottom:46px;top:auto"><i></i></div></div>'; const B: [string, string, number, number][] = [['expand', 'Puff', 22, 22], ['stick', 'Stick', 128, 20], ['heavy', 'Heavy', 118, 102], ['slick', 'Slick', 36, 128], ['fuse', 'Fuse', 204, 40], ['swap', 'Switch', 196, 122]];
+    const T = this.inp.touch, el = this.touchEl; el.innerHTML = '<div class="pad"><div class="stk" style="left:min(110px, 17vw);bottom:46px;top:auto"><i></i></div></div>'; const B: [string, string, number, number][] = [['expand', 'Puff', 22, 22], ['stick', 'Stick', 128, 20], ['heavy', 'Heavy', 118, 102], ['slick', 'Slick', 36, 128], ['fuse', 'Fuse', 204, 40], ['swap', 'Switch', 196, 122]];
     for (const [n, l, rx, by] of B) { const b = document.createElement('button'); b.className = n; b.dataset.l = l; b.textContent = t(l); b.style.right = `${rx}px`; b.style.bottom = `${by}px`; const set = (v: boolean) => { b.classList.toggle('dn', v); if (v) T.btn.add(n); else T.btn.delete(n); this.inp.last = 'touch'; }; b.onpointerdown = (e) => { e.preventDefault(); grab(b, e); set(true); }; b.onpointerup = b.onpointercancel = () => set(false); el.append(b); }
     const p = document.createElement('button'); p.textContent = 'II'; p.style.cssText = 'top:14px;left:50%;width:50px;height:50px;margin-left:-25px'; p.setAttribute('aria-label', t('Pause')); p.onclick = () => this.pause(); el.append(p);
     const pad = el.querySelector<HTMLElement>('.pad')!, stk = el.querySelector<HTMLElement>('.stk')!, nub = stk.querySelector('i')!; let ox = 0, oy = 0, id = -1;
