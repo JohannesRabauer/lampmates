@@ -19,7 +19,7 @@ export class UI {
   move(dx: number, dy: number) {
     if (this.lock) return;
     const l = this.list(), cur = document.activeElement as HTMLElement; if (!l.length) return; if (!l.includes(cur)) { l[0].focus(); this.mark(); return; }
-    if (cur instanceof HTMLInputElement && dx) { cur.value = String(+cur.value + dx * 10); cur.dispatchEvent(new Event('input')); return; }
+    if (cur instanceof HTMLInputElement && cur.type === 'range' && dx) { cur.value = String(+cur.value + dx * 10); cur.dispatchEvent(new Event('input')); return; }
     const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2; let best: HTMLElement | null = null, bs = 1e9;
     for (const e of l) { if (e === cur) continue; const b = e.getBoundingClientRect(), x = b.left + b.width / 2 - ax, y = b.top + b.height / 2 - ay, along = x * dx + y * dy, off = Math.abs(x * dy) + Math.abs(y * dx); if (along < 8) continue; const s = along + off * 2.2; if (s < bs) { bs = s; best = e; } }
     if (!best) { const i = l.indexOf(cur) + (dx + dy > 0 ? 1 : -1); best = l[(i + l.length) % l.length]; }

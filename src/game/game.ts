@@ -4,6 +4,8 @@ import type { Look } from '../render/looks';
 import { bossOf, type LevelDef } from '../sim/level';
 import { DT, FUSE_WAIT, Sim, noInput, type Input } from '../sim/sim';
 import { CAMPAIGN, TITLE, VERSUS } from '../sim/levels';
+import { Online, VERSION, type Msg, type Wire } from '../net/online';
+import { CODE, Link, cleanCode, type Trouble } from '../net/link';
 import { Bot } from './bot';
 import { InputHub, type Act, type Dev } from './input';
 import { flag } from './flags';
@@ -39,16 +41,16 @@ export class Game {
     addEventListener('keydown', (e) => this.down.add(e.code)); addEventListener('keyup', (e) => this.down.delete(e.code)); addEventListener('pointerdown', () => this.down.add('ptr'), true); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => this.down.delete('ptr'), true); addEventListener('blur', () => this.down.clear());
     this.a.volM = this.save.music / 100; this.a.volS = this.save.sound / 100; this.ui.blip = (k) => this.a.event({ t: k, x: 0, y: 0, p: -1, v: 1 });
     const wake = () => this.a.start(); addEventListener('pointerdown', wake); addEventListener('keydown', wake);
-    addEventListener('keydown', (e) => this.key(e)); this.inp.onPadLost = (i) => { if (this.state === 'play' && (this.mode === 'solo' ? this.inp.last === `pad${i}` : this.seats.includes(`pad${i}`))) this.pause(t('Gamepad {0} disconnected. Plug it back in to go on.', i + 1), 900); };
+    addEventListener('keydown', (e) => this.key(e)); this.inp.onPadLost = (i) => { if (this.state === 'play' && (this.mode === 'solo' || this.net ? this.inp.last === `pad${i}` : this.seats.includes(`pad${i}`))) this.pause(t('Gamepad {0} disconnected. Plug it back in to go on.', i + 1), 900); };
     addEventListener('blur', () => { if (this.state === 'play' && !this.playback) this.pause(t('The game window lost focus.'), 900); });
-    this.inp.aim = () => { const P = this.sim.pl[this.mode === 'solo' ? this.solo.active : Math.max(0, this.seats.indexOf('mouse'))]; return this.toScreen(P.cx, P.cy); };
+    this.inp.aim = () => { const P = this.sim.pl[this.net ? this.net.me : this.mode === 'solo' ? this.solo.active : Math.max(0, this.seats.indexOf('mouse'))]; return this.toScreen(P.cx, P.cy); };
     this.inp.onPartner = (x, y) => { if (this.mode !== 'solo' || this.lv.versus || this.state !== 'play') return false; const P = this.sim.pl[1 - this.solo.active], s = this.toScreen(P.cx, P.cy); return P.alive && !this.sim.fused && Math.hypot(s.x - x, s.y - y) < (innerHeight / (2 * this.cam.hh)) * 0.9; };
     // on the start screen the pointer pushes the loose wax around
     addEventListener('pointermove', (e) => { const k = (2 * this.cam.hh) / innerHeight; this.r.poke = this.state === 'title' ? { x: this.cam.x + (e.clientX - innerWidth / 2) * k, y: this.cam.y - (e.clientY - innerHeight / 2) * k } : null; }); document.addEventListener('pointerleave', () => { this.r.poke = null; });
     this.touchUi(); this.load(TITLE); this.titleMenu(); setTimeout(() => portrait(0, 0, {}), 900); /* gets the story pictures ready, so the first one does not stutter */ requestAnimationFrame((n) => { this.last = n; this.loop(n); });
   }
   /** Puts the chosen looks on the blobs, their heat bars and their scores. */
-  wear() { const l = (this.save.looks = cleanLooks(this.save.looks, this.save.unlocked, this.recs)); this.r.setLooks(l); dress(l); this.r.pal.forEach((q, p) => { const c = document.documentElement.style; c.setProperty(`--bar${p}`, q.css); c.setProperty(`--p${p}`, `rgb(${q.main.map((v) => Math.round(Math.min(1, v * 0.75 + 0.25) * 255)).join()})`); }); }
+  wear() { this.save.looks = cleanLooks(this.save.looks, this.save.unlocked, this.recs); const l = this.net ? this.netLooks : this.save.looks; this.r.setLooks(l); dress(l); this.r.pal.forEach((q, p) => { const c = document.documentElement.style; c.setProperty(`--bar${p}`, q.css); c.setProperty(`--p${p}`, `rgb(${q.main.map((v) => Math.round(Math.min(1, v * 0.75 + 0.25) * 255)).join()})`); }); }
   /** All records found so far, over every level. */
   get recs() { return CAMPAIGN.reduce((a, l) => a + (this.save.best[l.id]?.records ?? 0), 0); }
   store() { writeSave(this.save); }
@@ -78,19 +80,25 @@ export class Game {
     else if (s.done && !this.lv.versus) ins = [noInput(), noInput()];
     else if (this.playback) { ins = this.playback[this.frame] ?? [noInput(), noInput()]; }
     else if (this.state === 'over') ins = [noInput(), noInput()];
+    else if (this.net) { const r = this.inp.readAny(), mine = { ...r, call: r.call || r.swap }; if (!this.net.host) return this.guest(mine); ins = [mine, this.net.take()]; }
     else if (this.lv.versus) ins = [this.seats[0] && !this.bot ? this.inp.read(this.seats[0]) : this.inp.readAny(), this.bot ? this.bot.think(s) : this.inp.read(this.seats[1]!)];
     else if (this.mode === 'coop') ins = [0, 1].map((p) => { const r = this.inp.read(this.seats[p]!); this.still[p] = r.x || r.y || r.expand || r.stick || r.heavy || r.slick ? 0 : this.still[p] + DT; return { ...r, call: r.call || r.swap || this.lost(p) }; });
     else ins = this.solo.step(s, this.inp.readAny());
-    this.frame++; this.inp.fresh.clear(); s.step(ins); for (const e of s.ev) this.event(e);
+    this.frame++; this.inp.fresh.clear(); s.step(ins); for (const e of s.ev) this.event(e); if (this.net && this.state === 'play') this.net.share(s, this.time);
     if (this.state === 'play') {
       if (!s.done) this.time += DT;
       if (s.failed) { this.failT += DT; if (this.failT > 1.5) { this.failT = 0; this.fade = 0; s.revive(); this.solo.reset(); } }
+      this.wind();
+    }
+  }
+  /** The end of a level: the lamp comes on, then the result. */
+  wind() {
+    const s = this.sim;
       if (s.done) {
         const was = this.doneT, g = this.lv.versus ? undefined : this.lv.ents.find((e) => e.t === 'goal'); this.doneT += DT;
         if (g && was < 1.35 && this.doneT >= 1.35) { this.event({ t: 'ignite', x: g.x, y: g.y, p: -1, v: 1 }); this.banner(t('Let it glow!')); }
         if (this.doneT > (g ? 3.5 : 1.7)) this.finish();
       }
-    }
   }
   /** Looks menu: the two float side by side, close up. */
   get posing() { return this.state === 'title' && !!this.ui.root.querySelector('.looks'); }
@@ -103,13 +111,13 @@ export class Game {
   /** Two that are too far apart for one screen: the one who does not move comes over, or nobody would be in the picture. */
   lost(p: number) { const [A, B] = this.sim.pl; return !this.sim.fused && this.still[p] > 1.5 && this.still[p] > this.still[1 - p] && (Math.abs(A.cx - B.cx) > (30 * innerWidth) / innerHeight - 3 || Math.abs(A.cy - B.cy) > 27); }
   /** The first seat whose gamepad is gone. */
-  gone() { return this.mode === 'coop' && !this.playback ? this.seats.findIndex((d) => !!d?.startsWith('pad') && !this.inp.pads().some((p) => d === `pad${p.index}`)) : -1; }
+  gone() { return this.mode === 'coop' && !this.net && !this.playback ? this.seats.findIndex((d) => !!d?.startsWith('pad') && !this.inp.pads().some((p) => d === `pad${p.index}`)) : -1; }
 
   event(e: import('../sim/sim').Ev) {
     if (this.state === 'title' && e.t !== 'swim') { if (e.t === 'land') return; } this.r.event(e); if (this.state !== 'title') this.a.event(e);
     if (e.t === 'say') this.queue.push({ who: e.p, text: this.fill(t((this.mode === 'solo' && ALONE[e.s!]) || e.s!)), at: [e.x, e.y] }); if (e.t === 'bosshit' || e.t === 'bossdead') this.slow = e.t === 'bossdead' ? 1.2 : 0.35;
     if (e.t === 'bossdead') { const d = this.sim.ents[this.sim.boss].d, k = d.t === 'boss' ? d.kind : undefined; this.queue.push({ who: 2, text: k === 'ice' ? t('Fine. No ice, then. The chute is behind me.') : k === 'vac' ? t('Bag full. Nobody ever gets wax out of a carpet anyway.') : t('I was only ever told to keep the light on. Nobody said it could be warm.') }); }
-    if (['hurt', 'split', 'slam', 'cold', 'boing', 'bosshit', 'thud', 'crash', 'ignite'].includes(e.t)) this.inp.rumble(this.mode === 'coop' && e.p >= 0 ? this.seats[e.p] : null, e.t === 'boing' ? 0.3 : 0.75, 160);
+    if (['hurt', 'split', 'slam', 'cold', 'boing', 'bosshit', 'thud', 'crash', 'ignite'].includes(e.t)) if (!this.net || e.p < 0 || e.p === this.net.me) this.inp.rumble(this.mode === 'coop' && !this.net && e.p >= 0 ? this.seats[e.p] : null, e.t === 'boing' ? 0.3 : 0.75, 160);
   }
 
   camera(dt: number) {
@@ -117,9 +125,9 @@ export class Game {
     if (this.state === 'title') { const side = rtl() ? -1 : 1; hh = asp > 1.1 ? 11 : 15; x = asp > 1.1 ? 9 - side * hh * asp * 0.46 : 9; y = asp > 1.1 ? 8 : 5; if (this.posing) { hh = asp > 1.1 ? 3.6 : 5.2; x = asp > 1.1 ? 9 - side * hh * asp * 0.36 : 9; y = asp > 1.1 ? 8 : 5.4; } }
     else if (lv.versus) { hh = Math.max(lv.h / 2, lv.w / 2 / asp); x = lv.w / 2; y = lv.h / 2; }
     else {
-      const act = this.mode === 'solo' && !this.playback ? [P[this.solo.active]] : P.filter((p) => p.alive); const A = act.length ? act : P;
+      const mine = this.net ? this.net.me : this.mode === 'solo' && !this.playback ? this.solo.active : -1, act = mine >= 0 ? [P[mine]] : P.filter((p) => p.alive); const A = act.length ? act : P;
       let x0 = Math.min(...A.map((p) => p.cx)), x1 = Math.max(...A.map((p) => p.cx)), y0 = Math.min(...A.map((p) => p.cy)), y1 = Math.max(...A.map((p) => p.cy));
-      if (this.mode === 'solo' && !this.playback) { const o = P[1 - this.solo.active]; if (o.alive && Math.hypot(o.cx - x0, o.cy - y0) < 11) { x0 = Math.min(x0, o.cx * 0.6 + x0 * 0.4); x1 = Math.max(x1, o.cx * 0.6 + x1 * 0.4); y0 = Math.min(y0, o.cy * 0.6 + y0 * 0.4); y1 = Math.max(y1, o.cy * 0.6 + y1 * 0.4); } }
+      if (mine >= 0) { const o = P[1 - mine]; if (o.alive && Math.hypot(o.cx - x0, o.cy - y0) < 11) { x0 = Math.min(x0, o.cx * 0.6 + x0 * 0.4); x1 = Math.max(x1, o.cx * 0.6 + x1 * 0.4); y0 = Math.min(y0, o.cy * 0.6 + y0 * 0.4); y1 = Math.max(y1, o.cy * 0.6 + y1 * 0.4); } }
       const vx = A.reduce((a, p) => a + p.vx, 0) / A.length; hh = Math.min(15, Math.max(base, (x1 - x0) / 2 / asp + 3.6, (y1 - y0) / 2 + 4.2)); const boss = s.boss >= 0 && !s.ents[s.boss].dead; if (boss) hh = Math.max(hh, 8.6); const g = s.done ? lv.ents.find((e) => e.t === 'goal') : undefined; if (g) { x0 = x1 = g.x; y0 = y1 = g.y + 1.9; hh = Math.max(5.4, 6 / Math.max(asp, 0.8)); }
       x = (x0 + x1) / 2 + (g ? 0 : Math.max(-2.4, Math.min(2.4, vx * 0.42))); y = (y0 + y1) / 2 + 1.1; const hw = hh * asp; x = lv.w > 2 * hw ? Math.max(hw, Math.min(lv.w - hw, x)) : lv.w / 2; y = Math.max(hh - 0.6, y); if (asp < 0.8 && this.inp.last === 'touch') y = Math.min(y, (y0 + y1) / 2 - hh * 0.2); // an upright phone: play above the buttons, not under them
     }
@@ -133,7 +141,7 @@ export class Game {
     const P = this.sim.pl[0]; this.cam = { x: P.cx + 4, y: P.cy + 2, hh: 9 }; if (lv.versus) this.cam = { x: lv.w / 2, y: lv.h / 2, hh: lv.h / 2 };
     this.a.play(lv === TITLE ? 'title' : lv.versus ? 'disco' : this.sim.boss >= 0 ? 'boss' : ['bar', 'cellar', 'disco', 'roof', 'title'][lv.theme]); this.a.muffle(false);
   }
-  begin(lv: LevelDef) { this.playback = null; this.load(lv); this.ui.clear(); this.state = 'play'; this.inp.playing = true; this.inp.fresh.clear(); this.inp.mouse.heavy = this.inp.mouse.slick = false; (document.activeElement as HTMLElement)?.blur?.(); }
+  begin(lv: LevelDef) { this.playback = null; if (this.net?.host) { this.netRun++; this.wear(); this.net.wire.tell({ t: 'begin', id: lv.id, run: this.netRun, looks: this.netLooks }); } this.net?.begin(lv, this.netRun); this.load(lv); this.ui.clear(); this.state = 'play'; this.inp.playing = true; this.inp.fresh.clear(); this.inp.mouse.heavy = this.inp.mouse.slick = false; (document.activeElement as HTMLElement)?.blur?.(); }
   startLevel(i: number) {
     this.idx = i; this.bot = null; const ch = CHAPTERS.find((c) => c.at === i), go = () => { const lv = CAMPAIGN[i]; this.begin(lv); this.banner(t(lv.name)); };
     if (i === 0 && !this.save.seen) this.cards('It is closing time', PROLOGUE, () => { this.save.seen = true; this.store(); this.startLevel(0); }); else if (ch) this.cards(ch.title, ch.text, go); else go();
@@ -146,41 +154,93 @@ export class Game {
   bannerEl: HTMLElement | null = null; banner(s: string) { this.bannerEl?.remove(); const e = document.createElement('div'); e.className = 'big'; e.textContent = s; this.bannerEl = e; setTimeout(() => e.remove(), 2200); this.hudKey = ''; }
 
   finish() {
-    this.state = 'over'; this.inp.playing = false; const s = this.sim, lv = this.lv; if (this.playback) return;
+    this.state = 'over'; this.inp.playing = false; const s = this.sim, lv = this.lv; if (this.playback) return; const guest = !!this.net && !this.net.host, wait = `<p>${t('The host picks what comes next.')}</p>`, off = [{ label: t('Leave'), go: () => this.leave() }];
     if (lv.versus) {
       const [a, b] = s.score.map(Math.floor), w = a > b ? 0 : 1, who = this.bot && w === 1 ? t('The house wins') : t('{0} wins', NAMES[w]);
-      this.ui.show(`<div class="panel"><h2>${who}</h2><p>${NAMES[0]} ${a}, ${NAMES[1]} ${b}</p><div class="row"></div></div>`, 'mid dim', [{ label: t('Rematch'), go: () => this.begin(lv) }, { label: t('Other arena'), go: () => this.versusMenu() }, { label: t('Main menu'), go: () => this.toTitle() }], '.row', () => this.toTitle(), 0, 900); return;
+      this.ui.show(`<div class="panel"><h2>${who}</h2><p>${NAMES[0]} ${a}, ${NAMES[1]} ${b}</p>${guest ? wait : ''}<div class="row"></div></div>`, 'mid dim', guest ? off : [{ label: t('Rematch'), go: () => this.begin(lv) }, { label: t('Other arena'), go: () => this.versusMenu() }, { label: t('Main menu'), go: () => this.toTitle() }], '.row', () => this.toTitle(), 0, 900); return;
     }
     const all = lv.ents.filter((e) => e.t === 'spark').length, got = s.pl[0].sparks + s.pl[1].sparks - s.records, old = this.save.best[lv.id], nb = !old || this.time < old.time;
-    const had = this.recs, add = addRecords(old, s.mask); this.save.best[lv.id] = { time: Math.min(old?.time ?? 1e9, this.time), ...add, sparks: Math.max(old?.sparks ?? 0, got) }; const now = this.recs, prize = REWARDS.filter((q) => q.rec > had && q.rec <= now), nxt = REWARDS.find((q) => q.rec > now); const first = this.idx + 1 > this.save.unlocked, fresh = first ? newAt(this.idx + 1) : []; this.save.unlocked = Math.max(this.save.unlocked, this.idx + 1); this.store();
+    const had = this.recs, add = addRecords(old, s.mask); this.save.best[lv.id] = { time: Math.min(old?.time ?? 1e9, this.time), ...add, sparks: Math.max(old?.sparks ?? 0, got) }; const now = this.recs, prize = REWARDS.filter((q) => q.rec > had && q.rec <= now), nxt = REWARDS.find((q) => q.rec > now); const first = this.idx === this.save.unlocked || (!guest && this.idx > this.save.unlocked), fresh = first ? newAt(this.idx + 1) : []; if (first) this.save.unlocked = this.idx + 1; this.store();
     const end = this.idx + 1 >= CAMPAIGN.length, side = first && (end || CHAPTERS.some((c) => c.at === this.idx + 1));
     const slotted = (n: string, sl: keyof Look) => `${t(n)} (${t(SLOTS.find((x) => x[0] === sl)![1])})`, news = fresh.map((q) => slotted(q.name, q.slot)).join(', ');
     const row = (h: string, d: string) => `<tr><th>${t(h)}</th><td>${d}</td></tr>`;
-    const show = () => this.ui.show(`<div class="panel"><h2>${esc(t('{0}: done', t(lv.name)))}</h2>${news ? `<p class="new">${esc(t('New look unlocked: {0}', news))}</p>` : ''}${prize.length ? `<p class="new rec">${esc(t('From your record collection: {0}', prize.map((q) => (q.slot ? slotted(q.name, q.slot) : t('the picture “{0}”', t(q.name)))).join(', ')))}</p>` : ''}<div class="scrollx"><table>${row('Time', t('{0}{1} (gold: {2}{3})', fmt(this.time), nb ? t(', your best') : '', fmt(lv.par), this.time <= lv.par ? t(', earned') : ''))}${row('Sparks', t('{0} of {1}', got, all))}${row('Records', `${t('{0} of {1}', add.records, 3)}. ${esc(nxt ? t('{0} in your collection, next prize at {1}', now, nxt.rec) : t('{0} in your collection', now))}`)}${row('Went cold', t(s.deaths === 1 ? '{0} time' : '{0} times', s.deaths))}</table></div>${side ? `<p class="new" style="margin:14px 0 0">${esc(t('A whole side finished! Back up your save game so it cannot get lost.'))}</p>` : ''}<div class="row"></div></div>`, 'mid dim',
-      [{ label: end ? t('See the ending') : t('Next level'), go: () => (end ? this.cards('Afterglow', ENDING, () => this.toTitle()) : this.startLevel(this.idx + 1)) }, ...(fresh.length || prize.some((q) => q.slot) ? [{ label: t('Try it on'), go: () => { this.toTitle(); this.looksMenu(); } }] : []), ...(prize.some((q) => q.s) ? [{ label: t('Look at the picture'), go: () => { this.toTitle(); this.wall(); } }] : []), ...(side ? [{ label: t('Back up save game'), go: () => this.backup(show) }] : []), { label: t('Play again'), go: () => { this.begin(lv); } }, { label: t('Main menu'), go: () => this.toTitle() }], '.row', () => this.toTitle(), 0, 900);
+    const show = () => this.ui.show(`<div class="panel"><h2>${esc(t('{0}: done', t(lv.name)))}</h2>${news ? `<p class="new">${esc(t('New look unlocked: {0}', news))}</p>` : ''}${prize.length ? `<p class="new rec">${esc(t('From your record collection: {0}', prize.map((q) => (q.slot ? slotted(q.name, q.slot) : t('the picture “{0}”', t(q.name)))).join(', ')))}</p>` : ''}<div class="scrollx"><table>${row('Time', t('{0}{1} (gold: {2}{3})', fmt(this.time), nb ? t(', your best') : '', fmt(lv.par), this.time <= lv.par ? t(', earned') : ''))}${row('Sparks', t('{0} of {1}', got, all))}${row('Records', `${t('{0} of {1}', add.records, 3)}. ${esc(nxt ? t('{0} in your collection, next prize at {1}', now, nxt.rec) : t('{0} in your collection', now))}`)}${row('Went cold', t(s.deaths === 1 ? '{0} time' : '{0} times', s.deaths))}</table></div>${side ? `<p class="new" style="margin:14px 0 0">${esc(t('A whole side finished! Back up your save game so it cannot get lost.'))}</p>` : ''}${guest ? wait : ''}<div class="row"></div></div>`, 'mid dim',
+      guest ? off : [{ label: end ? t('See the ending') : t('Next level'), go: () => (end ? this.cards('Afterglow', ENDING, () => this.toTitle()) : this.startLevel(this.idx + 1)) }, ...(!this.net && (fresh.length || prize.some((q) => q.slot)) ? [{ label: t('Try it on'), go: () => { this.toTitle(); this.looksMenu(); } }] : []), ...(!this.net && prize.some((q) => q.s) ? [{ label: t('Look at the picture'), go: () => { this.toTitle(); this.wall(); } }] : []), ...(side ? [{ label: t('Back up save game'), go: () => this.backup(show) }] : []), { label: t('Play again'), go: () => { this.begin(lv); } }, { label: t('Main menu'), go: () => this.toTitle() }], '.row', () => this.toTitle(), 0, 900);
     show();
   }
-  pause(msg = '', lock = 250) {
-    if (this.state !== 'play') return; this.state = 'pause'; this.inp.playing = false; this.a.muffle(true); this.inp.keys.clear();
-    this.ui.show(`<div class="panel"><h2>${t('Paused')}</h2>${msg ? `<p>${esc(msg)}</p>` : ''}<div class="menu"></div></div>`, 'mid dim', [{ label: t('Keep going'), go: () => this.resume() }, ...(this.lv.versus ? [] : [{ label: t('Back to last lamp'), go: () => { this.sim.revive(); this.solo.reset(); this.resume(); } }]), { label: t('Restart level'), go: () => this.begin(this.lv) }, { label: t('Controls'), go: () => this.help(() => { this.state = 'play'; this.pause(msg); }) }, { label: t('Settings'), go: () => this.settings(() => { this.state = 'play'; this.pause(msg); }) }, { label: t('Main menu'), go: () => this.toTitle() }], '.menu', () => this.resume(), 0, lock);
+  pause(msg = '', lock = 250, tell = true) {
+    if (this.state !== 'play') return; if (tell) this.net?.wire.tell({ t: 'pause' }); this.state = 'pause'; const guest = this.net && !this.net.host; this.inp.playing = false; this.a.muffle(true); this.inp.keys.clear();
+    this.ui.show(`<div class="panel"><h2>${t('Paused')}</h2>${msg ? `<p>${esc(msg)}</p>` : ''}<div class="menu"></div></div>`, 'mid dim', [{ label: t('Keep going'), go: () => this.resume() }, ...(this.lv.versus || guest ? [] : [{ label: t('Back to last lamp'), go: () => { this.sim.revive(); this.solo.reset(); this.resume(); } }]), ...(guest ? [] : [{ label: t('Restart level'), go: () => this.begin(this.lv) }]), { label: t('Controls'), go: () => this.help(() => { this.state = 'play'; this.pause(msg); }) }, { label: t('Settings'), go: () => this.settings(() => { this.state = 'play'; this.pause(msg); }) }, { label: guest ? t('Leave') : t('Main menu'), go: () => (guest ? this.leave() : this.toTitle()) }], '.menu', () => this.resume(), 0, lock);
   }
-  resume() { this.ui.clear(); this.inp.fresh.clear(); this.state = 'play'; this.inp.playing = true; this.a.muffle(false); this.acc = 0; }
-  toTitle() { this.state = 'title'; this.inp.playing = false; this.playback = null; if (this.lv !== TITLE) this.load(TITLE); this.titleMenu(); }
+  resume(tell = true) { if (tell) this.net?.wire.tell({ t: 'resume' }); this.ui.clear(); this.inp.fresh.clear(); this.state = 'play'; this.inp.playing = true; this.a.muffle(false); this.acc = 0; }
+  toTitle() { if (this.net?.host) this.net.wire.tell({ t: 'menu' }); this.state = 'title'; this.inp.playing = false; this.playback = null; if (this.lv !== TITLE) this.load(TITLE); this.titleMenu(); }
 
   // ------------------------------------------------------------- menus
   titleMenu(start = 0) {
-    this.joining = null; const u = Math.min(this.save.unlocked, CAMPAIGN.length - 1);
+    this.joining = null; if (this.net) return this.hub(); const u = Math.min(this.save.unlocked, CAMPAIGN.length - 1);
     this.ui.show(`<h1>Lampmates</h1><p class="sub">${t('Two blobs of lava lamp wax. One cold night. Stick together.')}</p><div class="menu"></div>`, 'title', [{ label: this.save.unlocked ? t('Continue: {0}', t(CAMPAIGN[u].name)) : t('Play alone'), go: () => { this.mode = 'solo'; this.startLevel(u); } }, { label: t('Play together'), go: () => this.join(t('Who is playing?'), () => { this.mode = 'coop'; this.levelMenu(); }) }, { label: t('Versus'), go: () => this.versusMenu() }, { label: t('Levels'), go: () => { this.mode = 'solo'; this.levelMenu(); } }, { label: t('Looks'), go: () => this.looksMenu() }, { label: t('Collection: {0}/{1}', this.recs, CAMPAIGN.length * 3), go: () => this.wall() }, { label: t('Controls'), go: () => this.help(() => this.titleMenu(6)) }, { label: t('Settings'), go: () => this.settings(() => this.titleMenu(7)) }, { ...this.langItem(), go: () => this.languageMenu(() => this.titleMenu(8)) }], '.menu', null, start);
   }
   join(head: string, done: () => void) {
     this.seats = [null, null]; let ready = 0;
     const draw = () => {
       const seat = (p: number) => `<div class="seat p${p} ${this.seats[p] ? 'in' : ''}"><span class="wax"><i></i><i></i></span><b>${NAMES[p]}</b>${this.seats[p] ? esc(devName(this.seats[p]!)) : t('Press a button to join')}</div>`; const full = !!(this.seats[0] && this.seats[1]);
-      this.ui.show(`<div class="panel"><h2>${esc(head)}</h2><div class="seats">${seat(0)}${seat(1)}</div><p>${t('Gamepad: press A. Keyboard: press Space for WASD, or Enter for the arrow keys. Mouse: click a seat.')}</p><div class="row"></div></div>`, 'mid dim', [{ label: t('Start'), go: () => { this.joining = null; done(); }, off: !full }, { label: t('Swap colours'), go: () => { this.seats.reverse(); draw(); }, off: !full }, { label: t('Back'), go: () => this.titleMenu(1) }], '.row', () => this.titleMenu(1));
+      this.ui.show(`<div class="panel"><h2>${esc(head)}</h2><div class="seats">${seat(0)}${seat(1)}</div><p>${t('Gamepad: press A. Keyboard: press Space for WASD, or Enter for the arrow keys. Mouse: click a seat.')}</p><div class="row"></div></div>`, 'mid dim', [{ label: t('Start'), go: () => { this.joining = null; done(); }, off: !full }, { label: t('Swap colours'), go: () => { this.seats.reverse(); draw(); }, off: !full }, { label: t('On two devices'), go: () => { this.joining = null; this.online(); } }, { label: t('Back'), go: () => this.titleMenu(1) }], '.row', () => this.titleMenu(1), full ? 0 : 2);
       this.ui.root.querySelectorAll<HTMLElement>('.seat').forEach((e) => (e.onpointerdown = () => take('mouse', e.classList.contains('p1') ? 1 : 0))); if (full && !ready) ready = performance.now();
     };
     const take = (d: Dev, want = 0) => { if (this.seats.includes(d)) { if (this.seats[0] && this.seats[1] && performance.now() - ready > 250) this.ui.press(); return; } const p = this.seats[want] ? 1 - want : want; if (this.seats[p]) return; this.seats[p] = d; this.a.event({ t: 'pop', x: 0, y: 0, p, v: 1 }); draw(); }; this.joining = take; draw();
   }
+  // ------------------------------------------------------------- two devices
+  net: Online | null = null; link: Link | null = null; netRun = 0; netLooks: [Look, Look] = cleanLooks(null, 0);
+  /** Open a game for somebody else, or go to one by its code. */
+  online(note = '') {
+    this.link?.stop(); this.link = null; const back = () => this.join(t('Who is playing?'), () => { this.mode = 'coop'; this.levelMenu(); });
+    this.ui.show(`<div class="panel"><h2>${t('On two devices')}</h2>${note ? `<p class="new">${esc(note)}</p>` : ''}<p>${t('Both open this game, best in the same Wi-Fi. One opens a game and gets a code, the other types it in.')}</p><div class="menu"></div><p class="fine">${t('A small server introduces the two devices to each other. After that they talk directly.')}</p></div>`, 'mid dim', [{ label: t('Open a game'), go: () => this.openGame() }, { label: t('Type in a code'), go: () => this.typeCode() }, { label: t('Back'), go: back }], '.menu', back);
+  }
+  private trouble(q: Trouble) { return q === 'nobody' ? t('Nobody is waiting with this code. Check the letters.') : q === 'server' ? t('The server that connects you does not answer. Is the internet working?') : t('The two devices cannot reach each other. Are both in the same Wi-Fi? Guest networks often block this.'); }
+  openGame() {
+    const draw = (code: string) => this.ui.show(`<div class="panel"><h2>${t('Your code')}</h2><p class="room" dir="ltr">${code || '·····'}</p><p role="status">${code ? t('Tell the other player. The game goes on as soon as they have typed it in.') : t('One moment…')}</p><div class="row"></div></div>`, 'mid dim', [{ label: t('Back'), go: () => this.online() }], '.row', () => this.online());
+    draw(''); this.link = new Link((w) => this.meet(w, true), (q) => this.online(this.trouble(q))); void this.link.host(draw);
+  }
+  typeCode(note = '') {
+    this.link?.stop(); this.link = null;
+    this.ui.show(`<div class="panel"><h2>${t('Type in the code')}</h2><input id="room" class="room" type="text" dir="ltr" maxlength="${CODE + 3}" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="${esc(t('Type in the code'))}"><p class="note" role="status">${esc(note)}</p><div class="row"></div></div>`, 'mid dim', [{ label: t('Back'), go: () => this.online() }], '.row', () => this.online());
+    const i = document.getElementById('room') as HTMLInputElement; i.focus(); i.oninput = () => { const c = cleanCode(i.value); i.value = c; if (c.length < CODE || this.link) return; i.disabled = true; this.ui.root.querySelector('.note')!.textContent = t('One moment…'); this.link = new Link((w) => this.meet(w, false), (q) => this.typeCode(this.trouble(q))); void this.link.join(c); };
+  }
+  meet(w: Wire, host: boolean) {
+    this.net = new Online(w, host); this.netRun = 0; this.mode = 'coop'; this.seats = [null, null]; this.bot = null; this.netLooks = [{ ...this.save.looks[0] }, { ...this.save.looks[1] }];
+    w.onGone = () => this.parted(t('The other player is gone.')); w.onTell = (m) => this.told(m); w.tell({ t: 'hi', v: VERSION, look: this.save.looks[host ? 0 : 1] }); this.hub();
+  }
+  /** Both games lead to here between two levels. */
+  hub(start = 0) {
+    const n = this.net!; if (!n.ready || !n.host) { this.ui.show(`<div class="panel"><h2>${t(n.ready ? 'Connected!' : 'One moment…')}</h2><p>${n.ready ? t('You are {0}. The host picks a level.', NAMES[n.me]) : ''}</p><div class="row"></div></div>`, 'mid dim', [{ label: t('Leave'), go: () => this.leave() }], '.row'); return; }
+    this.ui.show(`<div class="panel"><h2>${t('Connected!')}</h2><p>${t('You are {0}. You pick what to play.', NAMES[n.me])}</p><div class="menu"></div></div>`, 'mid dim', [{ label: t('Levels'), go: () => this.levelMenu() }, { label: t('Versus'), go: () => this.versusMenu() }, { label: t('Leave'), go: () => this.leave() }], '.menu', null, start);
+  }
+  leave() { this.net?.wire.tell({ t: 'bye' }); this.net?.wire.close(); this.parted(''); }
+  /** Back to playing on one device. */
+  parted(why: string) {
+    if (!this.net) return; this.net = null; this.link = null; this.mode = 'solo'; this.wear(); this.a.muffle(false); this.toTitle();
+    if (why) this.ui.show(`<div class="panel"><h2>${t('On two devices')}</h2><p>${esc(why)}</p><div class="row"></div></div>`, 'mid dim', [{ label: t('Main menu'), go: () => this.titleMenu() }], '.row', () => this.titleMenu(), 0, 600);
+  }
+  /** Something the other game says. */
+  told(m: Msg) {
+    const n = this.net; if (!n || !m) return;
+    if (m.t === 'hi') {
+      if (m.v !== VERSION) { n.wire.close(); return this.parted(t('The two games are different versions. Reload the page on both devices.')); }
+      n.ready = true; if (n.host) { this.netLooks = cleanLooks([this.save.looks[0], m.look], 999, 999); this.wear(); } this.hub();
+    } else if (m.t === 'bye') { n.wire.close(); this.parted(t('The other player is gone.')); }
+    else if (m.t === 'pause') this.pause(t('The other player has paused.'), 250, false);
+    else if (m.t === 'resume') { if (this.state === 'pause') this.resume(false); }
+    else if (n.host) return;
+    else if (m.t === 'begin') {
+      const lv = [...CAMPAIGN, ...VERSUS.map((v) => v.def)].find((l) => l.id === m.id); if (!lv) return; this.netRun = m.run; this.idx = Math.max(0, CAMPAIGN.indexOf(lv)); this.netLooks = cleanLooks(m.looks, 999, 999); this.wear(); this.begin(lv); this.banner(t(lv.name));
+    } else if (m.t === 'ev') { if (m.run === n.run && (this.state === 'play' || this.state === 'pause')) for (const e of m.l) this.event(e); }
+    else if (m.t === 'menu') this.toTitle();
+  }
+  /** One step on the guest's device. The host decides, this one only plays ahead. */
+  guest(mine: Input) {
+    const s = this.sim, cold = s.failed; this.frame++; this.inp.fresh.clear(); this.net!.play(s, mine); this.time = this.net!.time; if (cold && !s.failed) this.fade = 0; if (this.state === 'play') this.wind();
+  }
+
   /** Every level is a record in the rack, the colour of its label tells the side. */
   levelMenu() {
     const it = CAMPAIGN.map((l, i) => {
@@ -208,7 +268,7 @@ export class Game {
   }
   rival(lv: LevelDef) {
     const go = () => { this.begin(lv); this.banner(t(lv.name)); };
-    this.ui.show(`<div class="panel"><h2>${esc(t(lv.name))}</h2><p>${esc(t(VERSUS.find((v) => v.def === lv)!.how))}</p><div class="menu"></div></div>`, 'mid dim', [{ label: t('Two players'), go: () => this.join(t('Who is playing?'), () => { this.mode = 'coop'; this.bot = null; go(); }) }, { label: t('Against the house'), go: () => { this.mode = 'solo'; this.seats = [null, null]; this.bot = new Bot(1); go(); } }, { label: t('Back'), go: () => this.versusMenu() }], '.menu', () => this.versusMenu());
+    this.ui.show(`<div class="panel"><h2>${esc(t(lv.name))}</h2><p>${esc(t(VERSUS.find((v) => v.def === lv)!.how))}</p><div class="menu"></div></div>`, 'mid dim', this.net ? [{ label: t('Start'), go: () => { this.bot = null; go(); } }, { label: t('Back'), go: () => this.versusMenu() }] : [{ label: t('Two players'), go: () => this.join(t('Who is playing?'), () => { this.mode = 'coop'; this.bot = null; go(); }) }, { label: t('Against the house'), go: () => { this.mode = 'solo'; this.seats = [null, null]; this.bot = new Bot(1); go(); } }, { label: t('Back'), go: () => this.versusMenu() }], '.menu', () => this.versusMenu());
   }
   help(back: () => void) {
     const L = (d: Dev, a: Act) => this.word(this.inp.label(d, a)), or = (a: string, b: string) => t('{0} or {1}', a, b), hold = (a: string) => t('Hold {0}', a), acts: [string, Act][] = [['Puff up (jump)', 'expand'], ['Stick', 'stick'], ['Heavy', 'heavy'], ['Slick', 'slick'], ['Fuse or split', 'fuse'], ['Alone: switch blob', 'swap']], pad: Record<string, string> = { expand: 'A', stick: or('X', 'RT'), heavy: or('B', 'LT'), slick: 'Y', fuse: 'RB', swap: 'LB' };
@@ -241,13 +301,14 @@ export class Game {
   }
 
   key(e: KeyboardEvent) {
-    if (e.target instanceof HTMLTextAreaElement) { if (e.code === 'Escape') this.ui.goBack(); return; }
+    if (e.target instanceof HTMLTextAreaElement || (e.target instanceof HTMLInputElement && e.target.type === 'text')) { if (e.code === 'Escape') this.ui.goBack(); return; }
     if (this.joining && !e.repeat) { if (e.code === 'Space' && !this.seats.includes('kb')) { e.preventDefault(); this.joining('kb'); return; } if (e.code === 'Enter' && !this.seats.includes('kb2') && !(this.seats[0] && this.seats[1])) { e.preventDefault(); this.joining('kb2'); return; } }
     if (this.state === 'play') { if (e.code === 'Escape') this.pause(); return; }
     if (!this.ui.open) return; const m: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] };
     if (m[e.code]) { e.preventDefault(); this.ui.move(...m[e.code]); } else if (e.code === 'Escape') this.ui.goBack(); else if (e.code === 'Tab') setTimeout(() => this.ui.mark());
   }
   pads() {
+    if (this.net && this.state === 'play' && this.time > 1 && this.net.wire.quiet() > 4000) this.pause(t('No answer from the other device.'), 250, false);
     const q = this.gone(); if (q >= 0 && this.state === 'play') this.pause(t('Gamepad {0} disconnected. Plug it back in to go on.', +this.seats[q]!.slice(3) + 1), 900);
     for (const p of this.inp.pads()) for (const b of this.inp.padPresses(p.index)) {
       const d = `pad${p.index}` as Dev; if (q >= 0 && this.state === 'pause' && !this.seats.includes(d)) this.seats[q] = d; // another gamepad takes the free seat
@@ -279,7 +340,7 @@ export class Game {
   }
   word(l: { sign: string } | { word: string }) { return 'sign' in l ? l.sign : t(l.word); }
   /** The button for an action, as it is called on the device each player really holds. */
-  btn(a: Act | 'call', p = -1) { const dev = (q: number): Dev => (this.mode === 'solo' ? this.inp.last : this.seats[q] ?? 'kb'), l = (q: number) => this.word(this.inp.label(dev(q), a === 'call' ? (dev(q) === 'mouse' ? 'fuse' : 'swap') : a)); return p >= 0 ? l(p) : [...new Set([l(0), l(1)])].join(' / '); }
+  btn(a: Act | 'call', p = -1) { const dev = (q: number): Dev => (this.mode === 'solo' || this.net ? this.inp.last : this.seats[q] ?? 'kb'), l = (q: number) => this.word(this.inp.label(dev(q), a === 'call' ? (dev(q) === 'mouse' ? 'fuse' : 'swap') : a)); return p >= 0 ? l(p) : [...new Set([l(0), l(1)])].join(' / '); }
   fill(s: string) { return s.replace(/\{(\w+)\}/g, (_, a) => this.btn(a as Act)); }
   /** Buttons for fusing, shown right where they are needed and whenever one of the two is waiting for the other. */
   drawTip() {
