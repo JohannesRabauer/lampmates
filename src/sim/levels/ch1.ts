@@ -43,7 +43,7 @@ function downTheHatch(): LevelDef {
   b.room(2, 44, 48, 8).rect(24, 44, 3, 5, T.GLASS).add({ t: 'crate', x: 14, y: 45.1, w: 2.2, h: 2.2 }).say(10, 45, 1, 'A flight case. Push it to the glass.', 3).sparks(16, 48, 5, 1.6).leg(2, 28.5, 45);
   b.rect(35, 42, 9, 2, T.SLAB).say(33, 45, 0, 'Hard floor. One of us bounces off. Together we crash right through!', 3).add({ t: 'record', x: 48.4, y: 49.4 }).rect(46, 47, 4, 1);
   b.leg(2, 33.5, 45, { act: 'fuse', r: 1.6 }).leg(2, 39.5, 34, { hold: { heavy: true }, r: 2 });
-  b.room(35, 38, 9, 4).room(4, 31, 44, 8).rect(20, 30, 11, 1, T.SHARD).add({ t: 'lamp', x: 44, y: 31 }, { t: 'spinner', x: 25.5, y: 32.6, w: 6.6, h: 0.7, speed: 1.1 }).sparks(22, 36.4, 5, 1.7).say(35, 32, 1, 'Split up if it gets tight.', 3);
+  b.room(35, 38, 9, 4).room(4, 31, 44, 8).rect(20, 30, 11, 1, T.SHARD).add({ t: 'lamp', x: 36.5, y: 31 }, { t: 'spinner', x: 25.5, y: 32.6, w: 6.6, h: 0.7, speed: 1.1 }).sparks(22, 36.4, 5, 1.7).say(35, 32, 1, 'Split up if it gets tight.', 3);
   b.leg(2, 34, 32, { r: 1.6, act: 'split' }).leg(2, 17.5, 32).add({ t: 'chill', x: 11, y: 31.6, x1: 17 }, { t: 'record', x: 25.5, y: 35 });
   b.rect(5, 29, 5, 2, T.CRUMBLE).leg(2, 7.5, 21, { hold: { heavy: true }, r: 2 }).room(5, 26, 5, 3).room(4, 19, 53, 8);
   b.add({ t: 'lamp', x: 13, y: 19 }).rect(20, 18, 13, 1, T.SHARD).add({ t: 'seesaw', x: 26.5, y: 18.8, w: 10.6, h: 0.6 }, { t: 'moth', x: 27, y: 24, range: 6 }).sparks(22, 22, 6, 1.6, 0, 0.5).leg(2, 35.5, 20);

@@ -13,6 +13,7 @@
     "difficulty": "tsx tools/clumsy.ts",
     "versus-check": "tsx tools/versus.ts",
     "solo-check": "tsx tools/solo.ts",
+    "boss-check": "tsx tools/bosses.ts",
     "records-check": "tsx tools/records.ts"
   },
   "devDependencies": {
