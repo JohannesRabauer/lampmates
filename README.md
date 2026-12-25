@@ -1,26 +1,86 @@
-# Lampmates
+<p align="center">
+  <a href="https://johannesrabauer.github.io/lampmates/"><img src="docs/media/hero.webp" alt="The Lampmates start screen: Mango and Plum float in a glowing lava lamp" width="100%"></a>
+</p>
 
-Two blobs of lava lamp wax. One cold night. Stick together.
+<h1 align="center">Lampmates</h1>
 
-A soft-body physics platformer for the browser. Roll, squash, climb, swing and melt into each other, with two gamepads on one screen, alone, or against each other.
+<p align="center">
+  A soft-body platformer about two blobs of lava lamp wax.<br>
+  Roll, squash, climb, swing and melt into each other. Play it with a friend, alone, or against each other.
+</p>
 
-**[Play it in the browser](https://johannesrabauer.github.io/lampmates/)**
+<p align="center">
+  <a href="https://johannesrabauer.github.io/lampmates/"><img src="docs/media/play.svg" alt="Play in the browser" width="260"></a>
+</p>
 
-## Run it yourself
+<p align="center">
+  Free, no account, no download. For computer and phone, with gamepad, keyboard, mouse or touch.
+</p>
 
-```
-npm install
-npm run dev
-```
+## The story
 
-Then open http://localhost:5199. `npm run build` puts a static site into `dist/` that any web server can host.
+<table>
+<tr>
+<td width="33%" valign="top"><img src="docs/media/story-wave.webp" alt="Mango and Plum wave at each other inside their lava lamp" width="100%"><br><b>Two neighbours</b><br>Mango and Plum live in the lamp behind the bar. One floats up while the other sinks, so they have only ever waved.</td>
+<td width="33%" valign="top"><img src="docs/media/story-tip.webp" alt="The lamp has fallen over and the two blobs touch" width="100%"><br><b>One leap</b><br>The club closes, and a cold floodlight called Frost takes away Lumi, the little bulb that keeps them warm. So they tip the lamp over.</td>
+<td width="33%" valign="top"><img src="docs/media/story-quest.webp" alt="Lumi sits in a cage on the roof next to Frost" width="100%"><br><b>One cold night</b><br>Lumi is locked up on the roof. Get there before you both go cold!</td>
+</tr>
+</table>
 
-- **14 levels in 4 chapters**, with an animated story and three bosses. Each level has three hidden records and a gold time.
-- **Together:** two players on one screen with any mix of gamepads, keyboard and mouse.
-- **Alone:** you steer one blob and the other comes along by itself. It cannot be hurt, and if you go cold you carry on as the other one. Switch when a puzzle needs both: whoever stays behind holds the plate or the ceiling, and follows again when that is done.
-- **Looks:** every finished level unlocks a colour, a hat, a pair of eyes or an extra, for either blob. Records unlock more looks and pictures for the wall.
-- **Six languages:** German, English, Spanish, Simplified Chinese, Russian and Arabic. The game starts in the language of your browser. Switch on the title screen or in the settings.
-- **Versus:** four arenas, for two players or against the house.
+## Two bodies, one team
+
+Your bodies are the co-op moves. Every clip here is real gameplay.
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/media/fuse.webp" alt="Two blobs fuse into one and crash through a stone floor" width="100%"><br><b>Fuse and smash</b><br>Melt into one big ball, jump and go heavy. Hard floors do not stand a chance.</td>
+<td width="50%" valign="top"><img src="docs/media/swing.webp" alt="One blob hangs from the ceiling while the other swings on a strand of wax" width="100%"><br><b>Swing</b><br>Both stick and touch, and a strand of wax joins you. One hangs on, the other flies.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/media/split.webp" alt="A fused ball splits and throws one blob up onto a high ledge" width="100%"><br><b>Split and fly</b><br>Splitting throws you both apart. It is the highest jump in the game.</td>
+<td width="50%" valign="top"><img src="docs/media/plate.webp" alt="One blob holds a plate so that the door stays open for the other" width="100%"><br><b>Help each other</b><br>One holds the door open, the other goes through. Then swap.</td>
+</tr>
+</table>
+
+## Four worlds, 14 levels
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/media/world-bar.webp" alt="Two blobs on a seesaw above ice spikes in the bar" width="100%"><br><b>1. The bar</b><br>Shelves, seesaws and very cold ice.</td>
+<td width="50%" valign="top"><img src="docs/media/world-cellar.webp" alt="A fused ball near a cold searchlight in the cellar" width="100%"><br><b>2. The boiler room</b><br>Hot oil to dive in, and lifts that need a helper.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/media/world-dance.webp" alt="A fused ball on the glowing tiles of the dance floor" width="100%"><br><b>3. The dance floor</b><br>Speakers that throw you and a mirrorball that wants to roll.</td>
+<td width="50%" valign="top"><img src="docs/media/world-roof.webp" alt="A blob on a platform above the city at night" width="100%"><br><b>4. The roof</b><br>Wind, high voltage and a long way down.</td>
+</tr>
+</table>
+
+Each level hides three records and has a gold time to beat.
+
+## Three bosses
+
+<table>
+<tr>
+<td width="33%" valign="top"><img src="docs/media/boss-ice.webp" alt="A blob jumps on the open lid of an angry ice machine" width="100%"><br><b>The ice machine</b><br>It gets hot when it spits. Wait for the lid to open.</td>
+<td width="33%" valign="top"><img src="docs/media/boss-vacuum.webp" alt="A vacuum cleaner with angry eyes sucks in a blob" width="100%"><br><b>The vacuum</b><br>It wants every crumb, and you are a crumb. Hold on tight!</td>
+<td width="33%" valign="top"><img src="docs/media/boss-frost.webp" alt="The floodlight Frost hangs over the roof on a cable" width="100%"><br><b>Frost</b><br>It drops when you are below it. Dodge, then climb on top.</td>
+</tr>
+</table>
+
+## Your way to play
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/media/solo.webp" alt="One blob rolls ahead and the partner floats along in a bubble" width="100%"><br><b>Alone</b><br>You steer one blob, the other comes along by itself and cannot be hurt. Switch when a puzzle needs both.</td>
+<td width="50%" valign="top"><img src="docs/media/versus.webp" alt="Two blobs fight over a mirrorball in an arena" width="100%"><br><b>Versus</b><br>Four arenas, for two players or against the house.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/media/looks.webp" alt="Mango and Plum with hats, sunglasses, crowns and new colours" width="100%"><br><b>Looks</b><br>Finished levels and found records unlock colours, hats, eyes and extras.</td>
+<td width="50%" valign="top"><img src="docs/media/together.webp" alt="Mango and Plum reach the lamp at the end of a level and make it glow" width="100%"><br><b>Together</b><br>Two players on one screen, with any mix of gamepads, keyboard and mouse. This is how the game is meant to be played.</td>
+</tr>
+</table>
+
+The game speaks German, English, Spanish, Simplified Chinese, Russian and Arabic, and starts in the language of your browser.
 
 ## Controls
 
@@ -37,13 +97,11 @@ Then open http://localhost:5199. `npm run build` puts a static site into `dist/`
 
 A second player on the same keyboard uses the arrow keys, Enter (puff up), M (stick), full stop (heavy), comma (slick) and the key right of the full stop (fuse: `-` on a German keyboard, `/` on an English one). Shift is unused on purpose: Windows opens its Sticky Keys dialog when it is tapped or held.
 
-Good to know:
-
-- Puff up right as you land and you bounce higher.
-- Hold Stick to climb walls and ceilings. Not glass.
-- When both blobs hold Stick and touch, a strand of wax forms between them. One hangs on, the other swings.
-- To fuse, both press Fuse within 4 seconds. The wax pulls you together when you are close. You stay one ball until somebody presses it again.
-- Fused you are heavy enough to break slabs: jump, and one of you holds Heavy while falling. Splitting throws both of you, which is the highest jump in the game.
+> [!TIP]
+> - Puff up right as you land and you bounce higher.
+> - Hold Stick to climb walls and ceilings. Not glass.
+> - To fuse, both press Fuse within 4 seconds. The wax pulls you together when you are close. You stay one ball until somebody presses it again.
+> - To break a hard floor: fuse, jump, and one of you holds Heavy while falling.
 
 ## Your saved game
 
@@ -51,7 +109,19 @@ Progress is stored only in your browser. The game has no accounts and sends your
 
 Load the code or the file in any browser to carry on there. Loading never loses anything: for every level the better result of the two is kept.
 
-## Check
+## For developers
+
+```
+npm install
+npm run dev
+```
+
+Then open http://localhost:5199. `npm run build` puts a static site into `dist/` that any web server can host. TypeScript, WebGL2 and Web Audio, without a game engine. Graphics, music and sounds are all made in code. How it is built: [docs/DESIGN.md](docs/DESIGN.md).
+
+<details>
+<summary><b>Tests and automatic players</b></summary>
+
+<br>
 
 | Command | What it does |
 |---|---|
@@ -64,6 +134,8 @@ Load the code or the file in any browser to carry on there. Loading never loses 
 
 Every push to `main` runs the tests and the playthrough on GitHub, then publishes the game to GitHub Pages (`.github/workflows/ci.yml`).
 
+</details>
+
 ## Licence
 
 [PolyForm Noncommercial 1.0.0](LICENSE.md). You may use, change and share the game and its code for free, as long as it is not for making money. Pass the licence and its `Required Notice` line on with every copy. For commercial use, ask first.
@@ -75,5 +147,3 @@ This is a "source available" licence, not an open source one, because open sourc
 Inspired by the 2004 game Gish. Lampmates is an independent project, not connected to its makers, and uses none of its code, levels, art or sound.
 
 Fonts: Shrikhand, Josefin Sans, Lobster, Rubik, Lalezar and ZCOOL KuaiLe, all under the SIL Open Font License. Their authors and the licence text are in [public/licenses.txt](public/licenses.txt). Everything else, including graphics, music and sounds, is made in code for this game.
-
-How it is built: [docs/DESIGN.md](docs/DESIGN.md).
