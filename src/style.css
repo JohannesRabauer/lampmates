@@ -112,3 +112,4 @@ button:focus-visible::before, button.foc::before { opacity: 1; }
 /* on upright phones the lamp stands behind the words */
 @media (max-aspect-ratio: 11/10) { .title { background: linear-gradient(180deg, transparent, rgba(16, 5, 16, .62) 24%, rgba(16, 5, 16, .62) 72%, transparent); } .title p { text-shadow: 0 1px 6px #14060f, 0 0 2px #14060f; } }
 .menu + .fine { margin-top: 16px; }
+.legal { max-width: 60ch; font-size: 15px; line-height: 1.6; text-shadow: 0 1px 6px #14060f, 0 0 2px #14060f; } .legal b { padding: 2px 8px; border-radius: 6px; background: #ffe9d2; color: #14060f; text-shadow: none; white-space: nowrap; } .legal a { color: #ffd27a; pointer-events: auto; }

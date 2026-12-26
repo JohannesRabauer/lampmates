@@ -1,4 +1,7 @@
 const texts: Record<string, string> = {
+  "Ages 6+": "A partir de 6 años",
+  "Time pressure, optional online play (rated by the provider)": "Presión de tiempo, juego en línea opcional (clasificación del proveedor)",
+  "Privacy": "Privacidad",
   "Two blobs of lava lamp wax. One cold night. Stick together.": "Dos gotas de cera de lámpara de lava. Una noche fría. No os separéis.",
   "Continue: {0}": "Continuar: {0}",
   "Play alone": "Jugar solo",

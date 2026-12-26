@@ -1,4 +1,7 @@
 const texts: Record<string, string> = {
+  "Ages 6+": "6 岁以上",
+  "Time pressure, optional online play (rated by the provider)": "时间压力，可选联机游戏（由提供者评级）",
+  "Privacy": "隐私",
   "Two blobs of lava lamp wax. One cold night. Stick together.": "两团熔岩灯里的蜡。一个寒冷的夜晚。紧紧相依。",
   "Continue: {0}": "继续：{0}",
   "Play alone": "单人游戏",

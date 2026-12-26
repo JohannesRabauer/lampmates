@@ -22,6 +22,7 @@ export function t(s: string, ...a: (string | number)[]) { const r = dict[s] ?? s
 
 export const DE: Record<string, string> = {
   // menus
+  'Ages 6+': 'Ab 6 Jahren', 'Time pressure, optional online play (rated by the provider)': 'Zeitdruck, freiwilliges Online-Spiel (Einstufung durch Anbieter)', Privacy: 'Datenschutz',
   'Two blobs of lava lamp wax. One cold night. Stick together.': 'Zwei Kleckse Lavalampenwachs. Eine kalte Nacht. Haltet zusammen.',
   'Continue: {0}': 'Weiter: {0}', 'Play alone': 'Allein spielen', 'Play together': 'Zusammen spielen', Versus: 'Gegeneinander', Levels: 'Level', Looks: 'Aussehen', Controls: 'Steuerung', Settings: 'Einstellungen',
   'Who is playing?': 'Wer spielt mit?', 'Press a button to join': 'Drück eine Taste', Start: 'Los', 'Swap colours': 'Plätze tauschen', Back: 'Zurück',
